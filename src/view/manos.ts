@@ -42,7 +42,7 @@ export class Manos {
     const go = (k: Gesto, x = e.x!, y = e.y!, z = e.z!) => { this.gesto = k; this.gt = 0; this.T.set(x, y, z); };
     if (e.t === 'escena') { this.gesto = ''; this.ramas = 0; this.suelto = 0; this.rl.visible = false; this.grande = false; this.tinte.uTinte.value = 0; }
     if (e.t === 'soltar') go('soltar', 0, 0, 0); if (e.t === 'crecer') go('calzar', 1.75, g.level.ground(1.75, 0.75) + 0.3, 0.75);
-    if (this.gesto === 'soltar' || this.gesto === 'calzar') return; const ocupada = this.gesto === 'alzar' || this.gesto === 'agarrar' || this.gesto === 'dejar'; if (e.t === 'palma' && !ocupada) go('palma');
+    if (this.gesto === 'soltar' || this.gesto === 'calzar') return; const ocupada = this.gesto === 'alzar' || this.gesto === 'agarrar' || this.gesto === 'dejar'; if (e.t === 'palma' && !this.gesto) go('palma');
     if (e.t !== 'tocar') return; const id = e.id ?? '', d = Math.hypot(e.x! - g.p.x, e.z! - g.p.z), f = (e.x! - g.p.x) * -Math.sin(g.p.yaw) + (e.z! - g.p.z) * -Math.cos(g.p.yaw); if (id.startsWith('rama')) this.ramas = Math.min(3, this.ramas + 1);
     if (id === 'tocon') { go('agarrar'); return; } if (ocupada && id !== 'grande') return; if (d > 6.5 || (f < 0.1 && d > 0.9)) { if (id === 'hoguera') this.ramas = 0; return; }
     if (id.startsWith('panel')) go('palma'); else if (id.startsWith('rama')) go('juntar'); else if (id === 'hoguera') go('dejar'); else if (id === 'grande') go('alzar'); else if (id === 'zorro') go('acariciar'); else if (id !== 'hilo') go('tocar');

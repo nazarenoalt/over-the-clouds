@@ -303,7 +303,7 @@ const s4: SceneDef = {
       id: 'refugio', box: [-46, -124, 46, 18], routes: [R], far: 1, piedra: C.roca2,
       height(x, z) { const n = R.near(x, z), rt = Math.hypot(x - TREE.x, z - TREE.z); return sierra(n, x, z, refL(z, n.side), 9, 20) + fbm(x * 0.13, z * 0.13, 3) * 0.5 * smooth(0.6, 4, n.d) * smooth(4, 9, Math.hypot(x - PIT2.x, z - PIT2.z)) + 0.9 * smooth(6, 3, rt) * (0.6 + 0.4 * Math.sin(Math.atan2(x - TREE.x, z - TREE.z) * 7)); },
       rainAt: (x, z) => smooth(10.5, 15, Math.hypot(x - TREE.x, z - TREE.z - 2)),
-      grass: (x, z) => { const n = R.near(x, z); return 0.55 * smooth(0.6, 1.5, n.d) * smooth(8, 13, Math.hypot(x - TREE.x, z - TREE.z)) * smooth(14, 2, n.d - n.w); },
+      grass: (x, z) => { const n = R.near(x, z); return 0.55 * smooth(0.6, 1.5, n.d) * smooth(8, 13, Math.hypot(x - TREE.x, z - TREE.z)) * smooth(14, 2, n.d - n.w) * RAMAS.reduce((v, [a, b]) => Math.min(v, smooth(0.9, 1.9, Math.hypot(x - a, z - b))), 1); },
       tint: (x, z, _y, sl, n) => { const f = fbm(x * 0.1, z * 0.1, 3); let c = mix(C.musgo, C.hoja, clamp(0.5 + f)); c = mix(c, C.tierra, 0.7 * smooth(1.3, 0.35, n.d)); c = mix(c, C.tierra, 0.7 * smooth(6, 2, Math.hypot(x - PIT2.x, z - PIT2.z))); return mix(c, C.roca2, smooth(0.75, 1.3, sl)); },
       props(b) {
         b.add('arbolazo', TREE.x, TREE.z, { id: 'arbolazo', y: b.lv.ground(TREE.x, TREE.z) - 1.2 }); b.solid(TREE.x, TREE.z, 3.1);
@@ -413,11 +413,11 @@ const s6: SceneDef = {
     { id: 'cruce', max: 13, pull: false, enter(g) { if (g.flags.solto) { g.p.vx = (POOL6.x - g.p.x) * 0.6; g.p.vz = (POOL6.z - g.p.z) * 0.6; } },
       tick(g, dt) {
         const p = g.p, f = g.flags; if (!f.solto) { f.iza = 1; g.carry = ease(g.carry, 7, 0.9, dt) || 0.001; p.vx = (POOL6.x - p.x) * 0.5; p.vz = (POOL6.z - p.z) * 0.5; if (g.idleLook > 0.5) p.pitch = ease(p.pitch, 0.7, 0.9, dt); return; } // la cometa me levanta por el haz
-        if (!f.otro) { g.carry = ease(g.carry, -1.5, 1.2, dt) || -0.001; if (p.y + p.eye < POOL6.y) { f.otro = 0.001; Object.assign(g.env, CALMA); Object.assign(g.envT, CALMA); Object.assign(g.psyT, psy(0.25, 0.3, 0, 0.2, 0)); Object.assign(g.psy, g.psyT); g.bolts = []; const k = g.kite; k.x = p.x + 4; k.y = p.y - 25; k.z = p.z - 27; k.vx = k.vz = 0; k.vy = 5; f.kx = 4; f.kd = 27; f.ku = 8; g.emit('cruzar'); } return; } // la cometa sale de entre las nubes, desde abajo
+        if (!f.otro) { g.carry = ease(g.carry, -1.5, 1.2, dt) || -0.001; if (p.y + p.eye < POOL6.y) { f.otro = 0.001; Object.assign(g.env, CALMA); Object.assign(g.envT, CALMA); Object.assign(g.psyT, psy(0.25, 0.3, 0, 0.2, 0)); Object.assign(g.psy, g.psyT); g.bolts = []; const k = g.kite; k.x = p.x + 12; k.y = p.y - 25; k.z = p.z - 27; k.vx = k.vz = 0; k.vy = 5; f.kx = 12; f.kd = 27; f.ku = 8; g.emit('cruzar'); } return; } // la cometa sale de entre las nubes, desde abajo
        
         // del otro lado no hay montaña: sólo cielo. La tormenta quedó arriba, del tamaño de un charco
         f.otro += dt; g.carry = ease(g.carry, -2.6, 0.8, dt); p.vz = 1.5 * smooth(0, 2, f.otro) / 0.96; p.vx = 0;
-        if (g.idleLook > 0.5) p.pitch = ease(p.pitch, f.otro < 5 ? 0.86 : -0.1, 1.1, dt);
+        if (g.idleLook > 0.5) { p.pitch = ease(p.pitch, f.otro < 5 ? 0.86 : -0.1, 1.1, dt); p.yaw += angDiff(p.yaw, 0) * (1 - Math.exp(-1.1 * dt)); }
       },
       done: g => g.flags.solto ? g.flags.otro > 9 : g.bt > 5, psy: psy(1, 1, 0.8, 0.9, 0.55) },
   ]; },
