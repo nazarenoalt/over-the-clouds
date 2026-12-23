@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, fbm, lerp, ridge, smooth } from '../core/math';
+import { bollo, clamp, fbm, lerp, ridge, smooth } from '../core/math';
 import type { Level } from '../sim/level';
 import { paper } from './materials';
 
@@ -28,8 +28,7 @@ export function buildTerrain(L: Level): TerrainView {
     for (let q = 0; q < 3; q++) tintA[k * 4 + q] = clamp(c[q]) ** (1 / 2.2) * 255; tintA[k * 4 + 3] = 255 * ao[k];
     hA[k * 4] = g[k]; hA[k * 4 + 1] = L.r && mask[k] ? 0 : (def.grass?.(x, z) ?? 0) * smooth(1.35, 0.7, Math.hypot(dx, dz)); hA[k * 4 + 2] = -999; hA[k * 4 + 3] = def.rainAt?.(x, z) ?? 1;
   }
-  const mat = paper({ kind: 'terreno', vertexColors: true, ao: true, paso: def.kind === 'nube' ? 0.75 : 1.05 });
-  mat.userData.uNube = def.kind === 'nube';
+  const mat = paper({ kind: 'terreno', vertexColors: true, ao: true, paso: def.kind === 'nube' ? 0.75 : 1.05, nube: def.kind === 'nube' });
   if (!def.floorOnly) {
     const C = 36;
     for (let cj = 0; cj < nz - 1; cj += C) for (let ci = 0; ci < nx - 1; ci += C) {
@@ -60,22 +59,18 @@ export function buildTerrain(L: Level): TerrainView {
   }
   // lo lejano
   if (def.far) {
-    const R = 620, cs = 15, n = Math.floor(2 * R / cs) + 1, cx = (def.box[0] + def.box[2]) / 2, cz = (def.box[1] + def.box[3]) / 2, p: number[] = [], c: number[] = [], idx: number[] = [], cloud = def.kind === 'nube';
+    const cloud = def.kind === 'nube', R = cloud ? 480 : 620, cs = cloud ? 10 : 15, n = Math.floor(2 * R / cs) + 1, cx = (def.box[0] + def.box[2]) / 2, cz = (def.box[1] + def.box[3]) / 2, p: number[] = [], c: number[] = [], idx: number[] = [];
     const inside = (x: number, z: number, m: number) => x > def.box[0] + m && x < def.box[2] - m && z > def.box[1] + m && z < def.box[3] - m;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = cx - R + i * cs, z = cz - R + j * cs, q = L.near(x, z), e = Math.max(0, q.d - q.w); let y: number, t: [number, number, number];
       if (cloud) {
-        y = -3 + ridge(x * 0.012, z * 0.012, 3) * 17 + smooth(-40, -190, z) * 6; t = def.tint(x, z, y, 0, q);
-        const pk = Math.max(0, ridge(x * 0.0065 + 3, z * 0.0065, 3) - 0.56) * smooth(110, 230, e); if (pk > 0) { y += pk * 250; const m = smooth(12, 34, pk * 250); t = [lerp(t[0], 0.16, m), lerp(t[1], 0.17, m), lerp(t[2], 0.34, m)]; }
+        y = q.y - 15 + bollo(x * 0.0125, z * 0.0125) * 13; t = def.tint(x, z, y, 0, q); // un mar de copos hasta donde llega la vista
       } else { y = def.height(x, z) + smooth(50, 330, e) * (ridge(x * 0.0075 + 5, z * 0.0075, 4) * 130 - 22) * (def.drop !== undefined ? 0.75 : 1); t = def.tint(x, z, y, 0.4 + smooth(50, 200, e) * 0.5, q); }
       if (inside(x, z, -2)) y = Math.min(y, L.ground(x, z)) - 3.5; p.push(x, y, z); c.push(...t);
       if (i < n - 1 && j < n - 1) { const mx = x + cs / 2, mz = z + cs / 2; if (!inside(mx, mz, cs)) { const d = j * n + i; idx.push(d, d + n, d + n + 1, d, d + n + 1, d + 1); } }
     }
     const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); f.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); f.setIndex(idx); f.computeVertexNormals();
-    const m = new THREE.Mesh(f, paper({ kind: 'terreno', vertexColors: true, paso: cloud ? 0.35 : 0.24, far: true })); m.frustumCulled = false; group.add(m);
-    if (cloud) { // el mundo dado vuelta: mientras todo se deshace, el suelo también está arriba
-      const inv = new THREE.Mesh(f, paper({ kind: 'terreno', vertexColors: true, paso: 0.35, far: true, side: THREE.BackSide })); inv.name = 'inverso'; inv.scale.y = -1; inv.position.y = 74; inv.frustumCulled = false; inv.visible = false; group.add(inv);
-    }
+    const m = new THREE.Mesh(f, paper({ kind: 'terreno', vertexColors: true, paso: cloud ? 0.35 : 0.24, far: true, nube: cloud })); m.frustumCulled = false; group.add(m);
   }
   const hmap = new THREE.DataTexture(hA, nx, nz, THREE.RGBAFormat, THREE.FloatType); hmap.minFilter = hmap.magFilter = THREE.NearestFilter; hmap.needsUpdate = true;
   const tmap = new THREE.DataTexture(tintA, nx, nz, THREE.RGBAFormat, THREE.UnsignedByteType); tmap.minFilter = tmap.magFilter = THREE.LinearFilter; tmap.colorSpace = THREE.NoColorSpace; tmap.needsUpdate = true;

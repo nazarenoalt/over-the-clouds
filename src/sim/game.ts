@@ -243,7 +243,7 @@ export class Game {
     if (this.pulling > 0.05 && goal) {
       const d = this.guide(goal), k = this.pulling * 2.1;
       wx = lerp(wx, d.x * k, this.pulling); wz = lerp(wz, d.z * k, this.pulling);
-      if (this.idleLook > 5) p.yaw += angDiff(p.yaw, Math.atan2(-d.x, -d.z)) * (1 - Math.exp(-0.9 * dt)), p.pitch = ease(p.pitch, 0.04, 0.6, dt);
+      if (this.idleLook > 5 && (d.x || d.z)) p.yaw += angDiff(p.yaw, Math.atan2(-d.x, -d.z)) * (1 - Math.exp(-0.9 * dt)), p.pitch = ease(p.pitch, 0.04, 0.6, dt); // ya en el lugar no gira: no hay hacia dónde
       this.ghost = this.stuck > 5 && pull > 0.9 ? 1 : 0;
       if (this.pulling > 0.6 && p.ground && L.def.drop !== undefined && L.floor(p.x + d.x * 1.3, p.z + d.z * 1.3, p.y + 0.5) < p.y - 2.4) { this.carryOver(); return; }
     } else this.ghost = 0;
@@ -381,7 +381,7 @@ export class Game {
       tx += noise(t * 0.7, 1) * 0.35; ty += noise(t * 0.6, 2) * 0.3;
     } else { // libre o ido: una mancha roja altísima, adelante
       const up = this.flags.ku || (k.state === 'libre' ? 22 : 34); f = 0.5;
-      tx = p.x + (this.flags.kx ?? 6) + noise(t * 0.1, 1) * 9; ty = p.y + up + noise(t * 0.13, 2) * 5; tz = p.z - (this.flags.kd ?? 46) + noise(t * 0.08, 7) * 8;
+      tx = p.x + (this.flags.kx ?? 6) + noise(t * 0.1, 1) * (this.flags.otro ? 3 : 9); ty = p.y + up + noise(t * 0.13, 2) * 5; tz = p.z - (this.flags.kd ?? 46) + noise(t * 0.08, 7) * 8;
     }
     k.vx = ease(k.vx + (tx - k.x) * f * dt, 0, 2.2, dt); k.vy = ease(k.vy + (ty - k.y) * f * dt, 0, 2.2, dt); k.vz = ease(k.vz + (tz - k.z) * f * dt, 0, 2.2, dt);
     const m = k.state === 'mano' ? 1 - Math.exp(-2.4 * dt) : 0;

@@ -1,4 +1,4 @@
-import { angDiff, clamp, ease, fbm, lerp, noise, ridge, rng, smooth } from '../core/math';
+import { bollo, angDiff, clamp, ease, fbm, lerp, noise, ridge, rng, smooth } from '../core/math';
 import type { Beat, Env, Game, Psy, SceneDef } from './game';
 import { Route, type Builder, type LevelDef, type Near, type Stream } from './level';
 
@@ -8,7 +8,7 @@ const hex = (h: number): RGB => [16, 8, 0].map(b => (((h >> b) & 255) / 255) ** 
 const mix = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const C = {
   pasto: hex(0x9aa257), pasto2: hex(0x6f8447), seco: hex(0xc9ae66), tierra: hex(0xb98a5a), roca: hex(0xa39a8e), roca2: hex(0x7d7a85),
-  hoja: hex(0x7a6a45), musgo: hex(0x5e7a4a), cueva: hex(0xa7795b), cueva2: hex(0x6d4c58), nube: hex(0xf3ebe4), nube2: hex(0xd7cbe0),
+  hoja: hex(0x7a6a45), musgo: hex(0x5e7a4a), cueva: hex(0xa7795b), cueva2: hex(0x6d4c58), nube: hex(0xf3ebe4), nube2: hex(0xd7cbe0), nube3: hex(0x7f8ccf),
   pizarra: hex(0x6b7390), pizarra2: hex(0x474d6e), negro: hex(0x0b0d1c), lavado: hex(0x8fae5a), piedraMojada: hex(0x8c8597),
 };
 const psy = (respira = 0, fluye = 0, curva = 0, separa = 0, deshace = 0): Psy => ({ respira, fluye, curva, separa, deshace });
@@ -348,14 +348,14 @@ const s5: SceneDef = {
       props(b) { BOTAS.forEach(([x, z], i) => { b.add('botaza', x, z, { s: 1, v: i, r: i ? -0.12 : 0.1, id: 'botaza' + i }); b.solid(x, z + 2, 9.5); b.solid(x, z - 5, 8); }); },
     };
   },
-  init(g) { g.kite.state = 'ido'; g.thing('grande', GRANDE.x + 0.3, GRANDE.z + 3.2, { r: 5.5, y: 2.3, arrima: 1.9 }); g.flags.levanta = 0; g.flags.nube = 0; g.flags.figura = 0; g.grav = 0.7; g.eyes = 0; },
+  init(g) { g.kite.state = 'ido'; g.thing('grande', GRANDE.x + 0.1, GRANDE.z + 3.4, { r: 6, y: 2.5, arrima: 3.1 }); g.flags.levanta = 0; g.flags.nube = 0; g.flags.figura = 0; g.grav = 0.7; g.eyes = 0; },
   beats: () => [
     { id: 'chispas', max: 9, pull: false },
     { id: 'cometa-de-luz', max: 24, goal: [0, -30], enter(g) { g.flags.figura = 1; g.emit('figura', { id: 'cometa' }); }, done: g => g.p.z < -20 && g.bt > 12, psy: psy(0.6, 0.7, 0.3, 0.45) },
     { id: 'niño-que-corre', max: 26, goal: [0, -52], enter(g) { g.flags.figura = 2; g.emit('figura', { id: 'niño' }); }, done: g => g.p.z < -40 && g.bt > 13 },
     { id: 'zorro-de-luz', max: 40, goal: [0, -98], enter(g) { g.flags.figura = 3; g.emit('figura', { id: 'zorro' }); }, done: g => g.p.z < -88 && g.bt > 12 },
     { id: 'alguien', max: 40, goal: [0, -109], want: 'grande', enter(g) { g.flags.figura = 4; g.emit('figura', { id: 'grande' }); }, done: g => g.touched('grande') && g.bt > 6, exit(g) { g.auto('grande'); }, psy: psy(0.45, 0.6, 0.2, 0.3), env: { tormenta: 0.25 } },
-    { id: 'levanta-la-cabeza', max: 13, pull: false, tick(g, dt) { g.flags.levanta = ease(g.flags.levanta, 1, 0.35, dt); } },
+    { id: 'levanta-la-cabeza', max: 13, pull: false, tick(g, dt) { g.flags.levanta = ease(g.flags.levanta, 1, 0.35, dt); if (g.idleLook > 0.5) { const p = g.p; p.pitch = ease(p.pitch, 0.42, 0.7, dt); p.yaw += angDiff(p.yaw, Math.atan2(p.x - GRANDE.x, p.z - GRANDE.z)) * (1 - Math.exp(-0.9 * dt)); } } }, // la mirada sube con la cabeza de él
     { id: 'la-nube-se-abre', max: 15, pull: false, enter(g) { g.emit('abrir'); }, tick(g, dt) { g.flags.nube = ease(g.flags.nube, 1, 0.28, dt); }, env: { tormenta: 1, viento: 1, gota: 0.8 }, psy: psy(0.8, 0.9, 0.5, 0.7, 0.3) },
   ],
 };
@@ -413,7 +413,7 @@ const s6: SceneDef = {
     { id: 'cruce', max: 13, pull: false, enter(g) { if (g.flags.solto) { g.p.vx = (POOL6.x - g.p.x) * 0.6; g.p.vz = (POOL6.z - g.p.z) * 0.6; } },
       tick(g, dt) {
         const p = g.p, f = g.flags; if (!f.solto) { f.iza = 1; g.carry = ease(g.carry, 7, 0.9, dt) || 0.001; p.vx = (POOL6.x - p.x) * 0.5; p.vz = (POOL6.z - p.z) * 0.5; if (g.idleLook > 0.5) p.pitch = ease(p.pitch, 0.7, 0.9, dt); return; } // la cometa me levanta por el haz
-        if (!f.otro) { g.carry = ease(g.carry, -1.5, 1.2, dt) || -0.001; if (p.y + p.eye < POOL6.y) { f.otro = 0.001; Object.assign(g.env, CALMA); Object.assign(g.envT, CALMA); Object.assign(g.psyT, psy(0.25, 0.3, 0, 0.2, 0)); Object.assign(g.psy, g.psyT); g.bolts = []; const k = g.kite; k.x = p.x + 8; k.y = p.y - 25; k.z = p.z - 27; k.vx = k.vz = 0; k.vy = 5; f.kx = 8; f.kd = 27; f.ku = 8; g.emit('cruzar'); } return; } // la cometa sale de entre las nubes, desde abajo
+        if (!f.otro) { g.carry = ease(g.carry, -1.5, 1.2, dt) || -0.001; if (p.y + p.eye < POOL6.y) { f.otro = 0.001; Object.assign(g.env, CALMA); Object.assign(g.envT, CALMA); Object.assign(g.psyT, psy(0.25, 0.3, 0, 0.2, 0)); Object.assign(g.psy, g.psyT); g.bolts = []; const k = g.kite; k.x = p.x + 4; k.y = p.y - 25; k.z = p.z - 27; k.vx = k.vz = 0; k.vy = 5; f.kx = 4; f.kd = 27; f.ku = 8; g.emit('cruzar'); } return; } // la cometa sale de entre las nubes, desde abajo
        
         // del otro lado no hay montaña: sólo cielo. La tormenta quedó arriba, del tamaño de un charco
         f.otro += dt; g.carry = ease(g.carry, -2.6, 0.8, dt); p.vz = 1.5 * smooth(0, 2, f.otro) / 0.96; p.vx = 0;
@@ -427,7 +427,7 @@ const s6: SceneDef = {
 export const HOLE = { x: 0, z: -206, r: 3.4 };
 const s7: SceneDef = {
   id: 'nubes', place: 'nube', veil: 'blanco', spawn: { x: 0, z: 4, yaw: 0, y: 2 },
-  start: { psy: psy(0.9, 0.9, 0.5, 0.6, 0.6), env: env({ hora: 5.3, tormenta: 0.16, niebla: 0.8, viento: 0.1 }) },
+  start: { psy: psy(0.5, 0.55, 0.1, 0.25, 0), env: env({ hora: 5.42, tormenta: 0.06, niebla: 0.42, viento: 0.1 }) },
   level() {
     const R = new Route([[0, 14, 0, 5], [3, -14, 0.8, 4], [-4, -38, 3.4, 3.4], [-2, -62, 6.6, 3], [5, -86, 10.2, 2.8], [2, -108, 13.6, 2.7], [-3, -128, 16.8, 2.6], [0, -144, 18.4, 4.4], [-1, -160, 18.6, 7.6], [1, -178, 18.3, 7.2], [0, -192, 18, 4.6], [0, -206, 17.8, 5.4], [0, -226, 16, 5]]);
     const isla = (x: number, z: number) => { const n = R.near(x, z); return smooth(-112, -130, z) * smooth(3.4, 0.8, n.d - n.w + fbm(x * 0.2, z * 0.2, 3) * 2.4) * smooth(-212, -200, z); };
@@ -435,16 +435,16 @@ const s7: SceneDef = {
     return {
       id: 'nubes', kind: 'nube', box: [-64, -244, 64, 22], routes: [R], far: 1, drop: 7, piedra: mix(C.roca, C.nube2, 0.25),
       height(x, z) {
-        const n = R.near(x, z), e = Math.max(0, n.d - n.w), lump = ridge(x * 0.07, z * 0.07, 3), k = isla(x, z);
-        let g = n.y + lerp(lump * 1.1 * smooth(1, 6, n.d), fbm(x * 0.35, z * 0.35, 3) * 0.35 * smooth(0.6, 3, n.d), k);
-        g -= smooth(0.4, 9 + lump * 5, e) * (9 + lump * 6); g += smooth(10, 30, e) * (3 + lump * 17) - smooth(26, 50, e) * 8;
+        const n = R.near(x, z), e = Math.max(0, n.d - n.w), k = isla(x, z), copo = bollo(x * 0.12 + 3, z * 0.12);
+        let g = n.y + lerp(0.85 * copo * smooth(0.1, 2.6, n.d), fbm(x * 0.35, z * 0.35, 3) * 0.35 * smooth(0.6, 3, n.d), k);
+        g += -9.8 * smooth(0, 5.5, e) + 2.4 * copo * smooth(2, 7, e) + 8 * bollo(x * 0.043, z * 0.043 + 7) * smooth(9, 26, e) - 4 * smooth(30, 60, e); // el sendero va por el lomo de la nube
         return g - 0.4 * smooth(4.2, 2.4, Math.hypot(x + 6, z + 158)) - 0.4 * smooth(HOLE.r + 1, HOLE.r - 1, Math.hypot(x - HOLE.x, z - HOLE.z));
       },
-      tint: (x, z, _y, sl) => { const c = mix(C.nube, C.nube2, clamp(0.4 + fbm(x * 0.06, z * 0.06, 3) * 1.3)), f = fbm(x * 0.12, z * 0.12, 3); return mix(c, mix(mix(C.pasto, C.seco, clamp(0.5 + f)), C.roca, smooth(0.5, 0.9, sl)), smooth(0.35, 0.6, isla(x, z))); },
-      grass: (x, z) => 0.85 * smooth(0.55, 0.8, isla(x, z)) * smooth(0.5, 1.6, R.near(x, z).d) * smooth(3, 3.9, Math.hypot(x + 6, z + 158)),
+      tint: (x, z, y, sl) => { const c = mix(C.nube3, mix(C.nube, C.nube2, 0.6 * clamp(0.3 + fbm(x * 0.06, z * 0.06, 3) * 1.3)), smooth(-13, -2.5, y - R.near(x, z).y)), f = fbm(x * 0.12, z * 0.12, 3), hondo = 1 - smooth(0.42, 0.64, bollo(x * 0.12 + 3, z * 0.12)); return mix(mix(c, C.nube3, 0.62 * hondo), mix(mix(C.pasto, C.seco, clamp(0.5 + f)), C.roca, smooth(0.5, 0.9, sl)), smooth(0.35, 0.6, isla(x, z))); },
+      grass: (x, z) => 0.85 * smooth(0.55, 0.8, isla(x, z)) * smooth(0.5, 1.6, R.near(x, z).d) * smooth(3, 3.9, Math.hypot(x + 6, z + 158)) * smooth(1.5, 2.6, Math.hypot(x - 4.2, z + 177)),
       pools: [{ x: -6, z: -158, r: 3, y: 18.35, id: 'cielo', mirror: 'niño' }, { ...HOLE, y: 17.5, id: 'hueco', mirror: 'tormenta' }],
       props(b) {
-        const no = (x: number, z: number, r = 0) => z > -118 || z < -196 || Math.hypot(x + 6, z + 158) < 4.5 + r || Math.hypot(x - 9, z + 178) < 3 + r;
+        const no = (x: number, z: number, r = 0) => z > -118 || z < -196 || Math.hypot(x + 6, z + 158) < 4.5 + r || Math.hypot(x - 4.2, z + 177) < 3 + r;
         formar(b, R, L, -118, -198, { dens: 1.1, no, pasos: true });
         for (let i = 0; i < 9; i++) { const an = b.r() * 6.283, x = Math.sin(an) * 10.5, z = -172 + Math.cos(an) * 17, h = 1.8 + b.r() * 4, n = R.near(x, z); if (no(x, z, h * 0.3) || n.d < 3 || z > -140) continue; b.add('torre', x, z, { s: h, r: b.r() * 6, v: i, y: asiento(b, x, z, h * 0.28) - h * 0.05 }); b.solid(x, z, h * 0.27); }
         b.scatter('flor', 26, -11, -0.6, { s: [1, 1.7], where: (x, z, n) => z < -122 && n.d > 1.2 && !no(x, z) }); b.scatter('pampa', 18, -8, 0, { s: [0.7, 1.2], where: (x, z, n) => z < -134 && n.d > 3 && !no(x, z) }); b.scatter('tabaquillo', 5, -5, 0, { s: [0.7, 1], solid: 0.3, where: (x, z, n) => z < -140 && n.d > 5 && !no(x, z, 1) });
@@ -453,12 +453,12 @@ const s7: SceneDef = {
   },
   init(g) { g.grav = 0.32; flowers(g); g.kite.state = g.flags.solto ? 'ido' : 'mano'; g.flags.kx = 9; g.flags.kd = 46; g.flags.figura = 0; g.flags.otro = 0; g.flags.ku = 0; g.flags.iza = 0; g.kite.lit = 0.15; },
   beats: g => { const R = g.level.def.routes[0]; return [
-    { id: 'todo-se-deshace', max: 48, goal: en(R, -62), done: g => g.p.z < -48, enter(g) { g.flags.figura = 5; g.emit('silencio'); }, env: { hora: 5.32, tormenta: 0.1 } },
-    { id: 'asomar', max: 70, goal: en(R, -128), done: g => g.p.z < -114, env: { niebla: 0.22, hora: 5.36, tormenta: 0.05 }, psy: psy(0.55, 0.5, 0.25, 0.4, 0.12), enter(g) { g.emit('asomar'); } },
-    { id: 'llegar-arriba', max: 40, goal: [0, -164], done: g => g.p.z < -152, env: { niebla: 0.06, hora: 5.44 }, psy: psy(0.3, 0.2, 0, 0.12, 0), exit(g) { g.foxAt(9, -178); g.fox.pose = 'sentado'; } },
+    { id: 'del-otro-lado', max: 48, goal: en(R, -62), done: g => g.p.z < -48, enter(g) { g.flags.figura = 5; g.emit('silencio'); }, env: { hora: 5.4, niebla: 0.16, tormenta: 0.04 } },
+    { id: 'asomar', max: 70, goal: en(R, -128), done: g => g.p.z < -114, env: { niebla: 0.1, hora: 5.4 }, psy: psy(0.4, 0.4, 0.05, 0.2, 0), enter(g) { g.emit('asomar'); } },
+    { id: 'llegar-arriba', max: 40, goal: [0, -164], done: g => g.p.z < -152, env: { niebla: 0.06, hora: 5.44 }, psy: psy(0.3, 0.2, 0, 0.12, 0), exit(g) { g.foxAt(4.2, -177); g.fox.pose = 'sentado'; } },
     { id: 'nada-que-hacer', max: 55, pull: false, done: g => g.bt > 30 && g.p.z < -190, psy: psy(0.16, 0.1, 0, 0.05, 0) },
     { id: 'volver', max: 50, goal: [HOLE.x, HOLE.z], done: g => dist(g, HOLE.x, HOLE.z) < 2.2 || g.p.z < -222, enter(g) { g.foxTo(2, -202, 0); } },
-    { id: 'caer-con-la-lluvia', max: 3.5, pull: false, enter(g) { g.emit('soltarse'); }, tick(g, dt) { g.carry = ease(g.carry, -3, 1, dt) || -0.001; } },
+    { id: 'caer-con-la-lluvia', max: 7, pull: false, env: { gota: 0.5 }, enter(g) { g.emit('soltarse'); }, tick(g, dt) { const p = g.p; g.carry = ease(g.carry, g.bt < 3 ? -3 : -4.6, 1, dt) || -0.001; p.vx = (HOLE.x - p.x) * 0.5; p.vz = (HOLE.z - p.z) * 0.5; if (g.idleLook > 0.5) p.pitch = ease(p.pitch, g.bt < 5.2 ? -0.82 : -0.5, 0.9, dt); } }, // caigo entre las hojas de la nube, a la misma velocidad que las gotas
   ]; },
 };
 
@@ -526,7 +526,7 @@ const s9: SceneDef = {
         tick(q, dt) {
           if (q.ending !== 'botas') { if (near(q) < 7) q.sit = ease(q.sit, 1, 0.8, dt); return; }
           q.adult = clamp(q.adult + dt / 7);
-          if (q.idleLook > 0.6) { const t = q.bt, d = Math.hypot(1.75 - q.p.x, 0.75 - q.p.z); if (t < 1.2) q.p.yaw += angDiff(q.p.yaw, Math.atan2(q.p.x - 1.75, q.p.z - 0.75)) * (1 - Math.exp(-3 * dt)); q.p.pitch = ease(q.p.pitch, t < 1.2 ? -Math.atan2(q.p.eye - 0.3, Math.max(d, 0.6)) : t < 6.9 ? -0.1 : -1.12, t < 1.2 ? 3 : 1.5, dt); } // las botas, las manos, los pies
+          if (q.idleLook > 0.6) { const t = q.bt, d = Math.hypot(1.75 - q.p.x, 0.75 - q.p.z); if (t < 1.2) q.p.yaw += angDiff(q.p.yaw, Math.atan2(q.p.x - 1.75, q.p.z - 0.75)) * (1 - Math.exp(-3 * dt)); q.p.pitch = ease(q.p.pitch, t < 1.2 ? -Math.atan2(q.p.eye - 0.3, Math.max(d, 0.6)) : t < 6.7 ? -0.1 : -1.2, t < 1.2 ? 3 : 1.7, dt); } // las botas, las manos, los pies
         }, exit(q) { if (q.ending === 'botas') q.adult = 1; else q.flags.figura = 6; } },
       { id: 'verse', max: 17, goal: [POOL0.x - 1.2, POOL0.z + 2.2], pull: g.ending !== 'fuego', done: q => q.ending === 'botas' && q.bt > 9 && q.p.z < -14,
         tick(q, dt) { if (q.ending === 'botas' && dist(q, POOL0.x, POOL0.z) < 3.6 && q.idleLook > 4) { const dx = POOL0.x - q.p.x, dz = POOL0.z - q.p.z; q.p.yaw = ease(q.p.yaw, Math.atan2(-dx, -dz), 0.9, dt); q.p.pitch = ease(q.p.pitch, -0.6, 0.6, dt); } } },

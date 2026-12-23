@@ -7,7 +7,7 @@ import type { TerrainView } from './terrain';
 
 export const M = {
   hoja: paper({ kind: 'hoja', vertexColors: true, side: THREE.DoubleSide }), madera: paper({ kind: 'madera', vertexColors: true, side: THREE.DoubleSide }), roca: paper({ kind: 'roca', vertexColors: true, color: 0xffffff, paso: 1.7 }),
-  cosa: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 2.2 }), flor: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 3, glow: 0.28 }), hongo: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 4, glow: 1.25 }), bota: paper({ kind: 'roca', vertexColors: true, paso: 0.55 }), nubeRoca: paper({ kind: 'roca', vertexColors: true, paso: 1.2 }), nubecita: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 0.01, glow: 0.42 }),
+  cosa: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 2.2 }), flor: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 3, glow: 0.28 }), hongo: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 4, glow: 1.25 }), bota: paper({ kind: 'roca', vertexColors: true, paso: 0.55, glow: 0.55 }), nubeRoca: paper({ kind: 'roca', vertexColors: true, paso: 1.2 }), nubecita: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 0.01, glow: 0.42 }),
 };
 type Def = { parts: { g: G; m: THREE.Material; shadow?: boolean; leaf?: boolean }[]; far: number };
 const cache = new Map<string, Def>();
@@ -64,11 +64,11 @@ export class Grass {
     const mat = paper({ kind: 'pasto', side: THREE.DoubleSide, uniforms: this.u as any, key: 'p1', head: `attribute vec4 aR; uniform sampler2D uHM,uTM; uniform vec4 uBox; uniform vec3 uZorro; uniform float uAlto;`,
       begin: `const float SP=44.; vec2 gp=mod(aR.xy*SP-uCam.xz,SP)-SP*.5+uCam.xz; vec2 gq=clamp(gp-uBox.xy,vec2(0.),uBox.zw-1.01); ivec2 gi=ivec2(floor(gq)); vec2 gf=gq-vec2(gi);
         vec4 A=texelFetch(uHM,gi,0),B=texelFetch(uHM,gi+ivec2(1,0),0),C=texelFetch(uHM,gi+ivec2(0,1),0),D=texelFetch(uHM,gi+ivec2(1,1),0); vec4 hh=mix(mix(A,B,gf.x),mix(C,D,gf.x),gf.y);
-        vec2 dv=gp-uCam.xz; float dr=length(dv); float dens=hh.y*(.55+.75*vn(gp*.22)); float on=smoothstep(aR.z-.05,aR.z+.05,dens)*smoothstep(SP*.5,SP*.40,dr)*step(uBox.x,gp.x)*step(gp.x,uBox.x+uBox.z-1.)*step(uBox.y,gp.y)*step(gp.y,uBox.y+uBox.w-1.);
+        vec2 dv=gp-uCam.xz; float dr=length(dv); float dens=hh.y*(.55+.75*vn(gp*.22)); float on=step(.03,hh.y)*smoothstep(aR.z-.05,aR.z+.05,dens)*smoothstep(SP*.5,SP*.40,dr)*step(uBox.x,gp.x)*step(gp.x,uBox.x+uBox.z-1.)*step(uBox.y,gp.y)*step(gp.y,uBox.y+uBox.w-1.);
         float ga=aR.w*6.283; float gh=(.26+.34*aR.z+.22*vn(gp*.31+4.))*on*uAlto; vec3 transformed=position; transformed.xz=mat2(cos(ga),sin(ga),-sin(ga),cos(ga))*transformed.xz; transformed.y*=gh; transformed.xz*=.7+.5*on;
         float gb=position.y*position.y; float gu=vn(gp*.075-vec2(uTime*.35+uSopla*1.6,uTime*.3+uSopla*1.3)); vec2 wd=normalize(vec2(.75,.66)); transformed.xz+=wd*gb*gh*(gu*uWind*1.9+.10*sin(uTime*1.9+gp.x*.8+gp.y*.6)*(.3+uWind)); transformed.y-=gb*gh*gu*uWind*.55;
         vec2 pv=gp-uPlayer.xz; float pd=length(pv); transformed.xz+=pv/max(pd,.05)*gb*smoothstep(.85,.15,pd)*.32; transformed.y*=mix(1.,.45,smoothstep(.8,.2,pd)); transformed.y*=mix(1.,.30,smoothstep(uZorro.z,uZorro.z*.45,distance(gp,uZorro.xy)));
-        transformed+=vec3(gp.x,hh.x-.02,gp.y); vec4 tt=texture2D(uTM,(gq+.5)/uBox.zw); tt.rgb=pow(tt.rgb,vec3(2.2)); vTin=vec4(tt.rgb*mix(.62,1.42,position.y)*(.9+.25*aR.w),tt.a);` });
+        transformed*=step(.002,on); transformed+=vec3(gp.x,hh.x-.02,gp.y); vec4 tt=texture2D(uTM,(gq+.5)/uBox.zw); tt.rgb=pow(tt.rgb,vec3(2.2)); vTin=vec4(tt.rgb*mix(.62,1.42,position.y)*(.9+.25*aR.w),tt.a);` });
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true;
   }
   bind(T: TerrainView) { this.u.uHM.value = T.hmap; this.u.uTM.value = T.tmap; this.u.uBox.value.copy(T.box); }

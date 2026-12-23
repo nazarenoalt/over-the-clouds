@@ -89,11 +89,11 @@ function bloque(o: Bloque): G {
   return xf(g, { r: [o.tilt?.[0] ?? 0, o.rot ?? 0, o.tilt?.[1] ?? 0], p: [o.x, o.y, o.z] });
 }
 /** una nube chica: tres montones de hojas recortadas, claras arriba y color tormenta abajo. Radio 1 */
-export function nubecita(seed = 3): G {
-  const pos: number[] = [], cl: number[] = [], N = 42, a = new THREE.Color(0x5b6cc0), b = new THREE.Color(0xfff8ec);
+export function nubecita(seed = 3, N = 42, abajo = 0x5b6cc0, bultos: [number, number, number, number, number][] = [[0, 0, 0.66, 0, 7], [-0.52, 0.10, 0.46, 0.02, 4], [0.54, -0.06, 0.50, 0.03, 5], [0.12, 0.42, 0.44, 0.01, 4], [-0.10, -0.40, 0.46, 0.02, 5]]): G {
+  const pos: number[] = [], cl: number[] = [], a = new THREE.Color(abajo), b = new THREE.Color(0xfff8ec);
   const v = (x: number, y: number, z: number, e: THREE.Color) => { pos.push(x, y, z); cl.push(e.r, e.g, e.b); };
   // [x, z, radio, base, cuántas hojas]
-  for (const [cx, cz, R0, y0, n] of [[0, 0, 0.66, 0, 7], [-0.52, 0.10, 0.46, 0.02, 4], [0.54, -0.06, 0.50, 0.03, 5], [0.12, 0.42, 0.44, 0.01, 4], [-0.10, -0.40, 0.46, 0.02, 5]]) for (let j = 0; j < n; j++) {
+  for (const [cx, cz, R0, y0, n] of bultos) for (let j = 0; j < n; j++) {
     const k = (j + 0.35) / n, R = R0 * Math.sqrt(Math.max(0.06, 1 - ((k - 0.3) / (k < 0.3 ? 0.62 : 0.74)) ** 2)), y = y0 + j * 0.088, h = 0.094, c = a.clone().lerp(b, smooth(0.02, 0.62, y + (R0 - 0.5) * 0.3)), d = c.clone().multiplyScalar(0.74), ph = j * 2.1 + cx * 9 + seed;
     const q = (i: number, m: number): [number, number] => { const t = i / N * Math.PI * 2, r = R * m * (0.9 + 0.12 * Math.abs(Math.sin(t * 2.5 + ph)) + 0.1 * noise(Math.cos(t) * 1.8 + ph, Math.sin(t) * 1.8)); return [cx + Math.cos(t) * r, cz + Math.sin(t) * r]; };
     for (let i = 0; i < N; i++) { const p = q(i, 1), s = q(i + 1, 1), p2 = q(i, 0.94), s2 = q(i + 1, 0.94), m = y + h * 0.6, t = y + h; v(cx, t, cz, c); v(s2[0], t, s2[1], c); v(p2[0], t, p2[1], c); v(p2[0], t, p2[1], c); v(s2[0], t, s2[1], c); v(s[0], m, s[1], c); v(p2[0], t, p2[1], c); v(s[0], m, s[1], c); v(p[0], m, p[1], c); v(p[0], m, p[1], c); v(s[0], m, s[1], c); v(s[0], y, s[1], d); v(p[0], m, p[1], c); v(s[0], y, s[1], d); v(p[0], y, p[1], d); v(cx, y, cz, d); v(p[0], y, p[1], d); v(s[0], y, s[1], d); }

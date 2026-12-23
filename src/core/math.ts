@@ -54,3 +54,12 @@ export function ridge(x: number, y: number, oct = 4) {
   }
   return s;
 }
+/** copos: lomas redondas que se tocan, 0..1 */
+export function bollo(x: number, y: number) {
+  const i = Math.floor(x), j = Math.floor(y); let v = 0;
+  for (let q = j - 1; q <= j + 1; q++) for (let p = i - 1; p <= i + 1; p++) {
+    const a = h2(p, q), b = h2(p + 57, q - 31), d = Math.hypot(x - p - 0.2 - 0.6 * a, y - q - 0.2 - 0.6 * b) / (0.66 + 0.3 * h2(p - 13, q + 71));
+    if (d < 1) v = Math.max(v, Math.sqrt(1 - d * d) * (0.55 + 0.45 * b));
+  }
+  return v;
+}

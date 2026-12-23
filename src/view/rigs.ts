@@ -55,9 +55,9 @@ export function person(o: PersonOpts, mat: THREE.Material): Rig {
   R.joint('hips', 'root', 0, hip, 0).joint('chest', 'hips', 0, 0.06 * k, 0).joint('neck', 'chest', 0, sh, 0);
   for (const [s, n] of [[-1, 'L'], [1, 'R']] as const) R.joint('arm' + n, 'chest', s * 0.105 * w, sh - 0.05 * k, 0).joint('fore' + n, 'arm' + n, 0, -0.17 * k, 0).joint('leg' + n, 'hips', s * 0.062 * w, 0, 0).joint('shin' + n, 'leg' + n, 0, -leg + 0.02 * k, 0);
   R.esculpir(() => { R.j.armL.rotation.z = -1.05; R.j.armR.rotation.z = 1.05; R.j.legL.rotation.z = -0.13; R.j.legR.rotation.z = 0.13; }, m => mallaPersona(o, M, m));
-  R.root.userData.k = k; return R;
+  R.root.userData.k = k; R.root.userData.cara = [hip + 0.06 * k + sh, hd]; return R;
 }
-export function posePerson(R: Rig, m: 'quieto' | 'camina' | 'corre' | 'sentado' | 'salta', t: number, o: { bow?: number; hand?: number; reach?: number } = {}) {
+export function posePerson(R: Rig, m: 'quieto' | 'camina' | 'corre' | 'sentado' | 'salta', t: number, o: { bow?: number; hand?: number; reach?: number; baja?: number } = {}) {
   const j = R.j, k = R.root.userData.k as number; const hp = j.hips.userData.p as THREE.Vector3;
   for (const n in j) if (n !== 'root') j[n].rotation.set(0, 0, 0); j.hips.position.copy(hp);
   const br = Math.sin(t * 1.6) * 0.02;
@@ -67,7 +67,7 @@ export function posePerson(R: Rig, m: 'quieto' | 'camina' | 'corre' | 'sentado' 
     j.chest.rotation.x = -lerp(0.04, 0.24, f); j.hips.position.y += Math.abs(Math.cos(w)) * lerp(0.02, 0.07, f) * k; j.neck.rotation.x = f * 0.18;
   } else if (m === 'sentado') {
     const b = o.bow ?? 0; j.hips.position.y = 0.2 * k; j.chest.rotation.x = -0.1 - b * 0.62 + br; j.neck.rotation.x = -b * 0.78 + (1 - b) * 0.12;
-    for (const [n, s] of [['L', -1], ['R', 1]] as const) { j['leg' + n].rotation.set(1.95, 0, s * 0.1); j['shin' + n].rotation.x = -1.75; j['arm' + n].rotation.set(1.05 + b * 0.55, 0, s * 0.22); j['fore' + n].rotation.set(0.5 + b * 0.35, 0, -s * 0.75); }
+    for (const [n, s] of [['L', -1], ['R', 1]] as const) { j['leg' + n].rotation.set(1.95, 0, s * 0.1); j['shin' + n].rotation.x = -1.75; j['arm' + n].rotation.set(1.05 + b * 0.55 - (o.baja ?? 0) * 0.52, 0, s * 0.22); j['fore' + n].rotation.set(0.5 + b * 0.35 + (o.baja ?? 0) * 0.3, 0, -s * 0.75); }
   } else if (m === 'salta') {
     const q = (t * 0.9) % 1, a = Math.sin(q * Math.PI); j.hips.position.y += a * 0.3 * k - (1 - smooth(0, 0.12, q) * smooth(1, 0.88, q)) * 0.09 * k;
     for (const [n, s] of [['L', -1], ['R', 1]] as const) { j['arm' + n].rotation.set(0.3, 0, s * lerp(0.5, 2.5, a)); j['leg' + n].rotation.set(0.35 * a * (s > 0 ? 1 : -0.4), 0, s * 0.18 * a); j['shin' + n].rotation.x = -0.9 * a * (s > 0 ? 1 : 0.5); }

@@ -24,10 +24,10 @@ export class Manos {
   /** el carrete ya se fue de la mano y sube con la cometa */
   suelto = 0;
   private M: Record<'reel' | 'open' | 'izq' | 'puño' | 'reelG' | 'openG' | 'izqG', THREE.Mesh>; private leña = new THREE.Group(); private ramas = 0; private rl: THREE.Mesh; private rv = v();
-  private gesto: Gesto | '' = ''; private gt = 0; private T = v(); private sube = 0; private hiloCam = v(0.2, -0.2, -0.45); private tinte = { uTinte: { value: 0 }, uAbrigo: { value: new THREE.Color(ABRIGO) } }; private grande = false; private mAlta = 0;
+  private gesto: Gesto | '' = ''; private gt = 0; private T = v(); private sube = 0; private hiloCam = v(0.2, -0.2, -0.45); private tinte = { uTinte: { value: 0 }, uAbrigo: { value: new THREE.Color(ABRIGO) } }; private grande = false; private mAlta = 0; private mats: THREE.Material[] = [];
   constructor(private cam: THREE.PerspectiveCamera, scene: THREE.Scene) {
     // la tinta sube por la manga: el amarillo queda sólo en el borde, como forro
-    const mk = handMat({ key: 'tinta', uniforms: this.tinte, fhead: 'uniform float uTinte; uniform vec3 uAbrigo;', frag: 'if(uTinte>.001){ float bo=.50-uTinte*.50+(vn(vec2(atan(vL.x,vL.y)*2.6,vL.z*34.))-.5)*.05; float te=smoothstep(bo-.010,bo+.006,vL.z)*smoothstep(.0565,.0600,vL.z); diffuseColor.rgb=mix(diffuseColor.rgb,uAbrigo*clamp(diffuseColor.r/.92,0.,1.2),te); diffuseColor.rgb*=1.+.5*smoothstep(.012,.0,abs(vL.z-bo))*step(.06,vL.z); }' }), mg = handMat();
+    const mk = handMat({ key: 'tinta', uniforms: this.tinte, fhead: 'uniform float uTinte; uniform vec3 uAbrigo;', frag: 'if(uTinte>.001){ float bo=.50-uTinte*.50+(vn(vec2(atan(vL.x,vL.y)*2.6,vL.z*34.))-.5)*.05; float te=smoothstep(bo-.010,bo+.006,vL.z)*smoothstep(.0565,.0600,vL.z); diffuseColor.rgb=mix(diffuseColor.rgb,uAbrigo*clamp(diffuseColor.r/.92,0.,1.2),te); diffuseColor.rgb*=1.+.5*smoothstep(.012,.0,abs(vL.z-bo))*step(.06,vL.z); }' }), mg = handMat(); this.mats = [mk, mg];
     const m = (coat: number, k: 'carrete' | 'abierta' | 'cerrada', kid: boolean) => { const o = new THREE.Mesh(hand(coat, k, kid), kid ? mk : mg); o.layers.set(1); o.frustumCulled = false; o.visible = false; cam.add(o); return o; };
     this.M = { reel: m(AMARILLO, 'carrete', true), open: m(AMARILLO, 'abierta', true), izq: m(AMARILLO, 'abierta', true), puño: m(AMARILLO, 'cerrada', true), reelG: m(ABRIGO, 'carrete', false), openG: m(ABRIGO, 'abierta', false), izqG: m(ABRIGO, 'abierta', false) };
     // la leña que se va juntando va en el puño izquierdo
@@ -42,9 +42,9 @@ export class Manos {
     const go = (k: Gesto, x = e.x!, y = e.y!, z = e.z!) => { this.gesto = k; this.gt = 0; this.T.set(x, y, z); };
     if (e.t === 'escena') { this.gesto = ''; this.ramas = 0; this.suelto = 0; this.rl.visible = false; this.grande = false; this.tinte.uTinte.value = 0; }
     if (e.t === 'soltar') go('soltar', 0, 0, 0); if (e.t === 'crecer') go('calzar', 1.75, g.level.ground(1.75, 0.75) + 0.3, 0.75);
-    if (this.gesto === 'soltar' || this.gesto === 'calzar') return; if (e.t === 'palma') go('palma');
+    if (this.gesto === 'soltar' || this.gesto === 'calzar') return; const ocupada = this.gesto === 'alzar' || this.gesto === 'agarrar' || this.gesto === 'dejar'; if (e.t === 'palma' && !ocupada) go('palma');
     if (e.t !== 'tocar') return; const id = e.id ?? '', d = Math.hypot(e.x! - g.p.x, e.z! - g.p.z), f = (e.x! - g.p.x) * -Math.sin(g.p.yaw) + (e.z! - g.p.z) * -Math.cos(g.p.yaw); if (id.startsWith('rama')) this.ramas = Math.min(3, this.ramas + 1);
-    if (id === 'tocon') { go('agarrar'); return; } if (d > 6.5 || (f < 0.1 && d > 0.9)) { if (id === 'hoguera') this.ramas = 0; return; }
+    if (id === 'tocon') { go('agarrar'); return; } if (ocupada && id !== 'grande') return; if (d > 6.5 || (f < 0.1 && d > 0.9)) { if (id === 'hoguera') this.ramas = 0; return; }
     if (id.startsWith('panel')) go('palma'); else if (id.startsWith('rama')) go('juntar'); else if (id === 'hoguera') go('dejar'); else if (id === 'grande') go('alzar'); else if (id === 'zorro') go('acariciar'); else if (id !== 'hilo') go('tocar');
   }
 
@@ -55,6 +55,7 @@ export class Manos {
 
   frame(dt: number, g: Game, t: number) {
     const p = g.p, k = g.kite, asp = clamp(this.cam.aspect / 1.6, 0.45, 1.1), M = this.M; this.gt += dt; if (this.gesto && this.gt > DUR[this.gesto]) { if (this.gesto === 'calzar') this.grande = true; this.gesto = ''; }
+    for (const m of this.mats) m.userData.uGlow.value = ease(m.userData.uGlow.value, g.level.def.kind === 'adentro' ? 0.42 : 0, 2, dt); // adentro no hay sol: la mano trae su propia luz
     const G = this.gesto, q = this.gt, big = g.adult > 0.5 && G !== 'calzar' || this.grande; for (const n in M) M[n as keyof typeof M].visible = false;
     const w = p.ground ? clamp(p.speed / 3) : 0, bx = Math.sin(p.bob * Math.PI * 0.5) * 0.014 * w, by = Math.abs(Math.cos(p.bob * Math.PI * 0.5)) * 0.014 * w, br = Math.sin(t * 1.5) * 0.003, sc = big ? 1.12 : G === 'calzar' ? lerp(0.9, 1.1, g.adult) : 0.9; this.sube = ease(this.sube, clamp(-p.vy * 0.008, -0.05, 0.05), 5, dt); const y0 = by + br + this.sube;
     const paso = Math.sin(p.bob * Math.PI), corre = clamp((p.speed - 2.6) / 2); this.mAlta = ease(this.mAlta, w * (g.sit > 0.3 ? 0 : 1), 4, dt); const vaiven = (s: number) => this.mAlta * Math.max(0, s * paso) * lerp(0.13, 0.2, corre);

@@ -49,7 +49,7 @@ export class Cruce {
     this.hueco = new THREE.Mesh(gh, mat(VERT('vQ=position.xz;'), `${FRAG} uniform float uB,uR; uniform vec3 uHor,uZen; void main(){ float r=length(vQ)*uR,an=atan(vQ.y,vQ.x); vec2 u=vec2(cos(an),sin(an)); float R=uR*.74; float gi=an+uTime*.05+2.2*(1.-r/uR); vec2 s=vec2(cos(gi),sin(gi))*r*.9; float n=fbm3(s*.55+uTime*.03)+.30*fbm3(s*1.7-uTime*.05);
         vec3 c=vec3(.022,.028,.085); for(int i=0;i<4;i++){ float th=.40+float(i)*.12; float k=smoothstep(th,th+.012,n); c*=1.-.25*smoothstep(th-.06,th,n)*(1.-k); c=mix(c,mix(vec3(.055,.068,.17),vec3(.17,.195,.37),float(i)/3.)*(1.+.2*smoothstep(th+.05,th,n)),k); }
         float gl=pow(max(0.,sin(uTime*.55)),6.); c+=vec3(.42,.44,.85)*gl*.45*smoothstep(R,.0,length(s-vec2(R*.3,-R*.2)));
-        c*=1.-.45*smoothstep(R*.62,R,r); // la sombra del borde
+        c*=.62*(1.-.45*smoothstep(R*.62,R,r)); // la sombra del borde
         // el borde del cielo, rasgado: tres hojas
         float al=1.; for(int i=0;i<3;i++){ float fi=float(i); float th=R*(1.+fi*.085)+(vn(u*(3.+fi)+fi*5.)-.5)*R*.16+(vn(u*(13.+fi*3.)+fi)-.5)*R*.05; vec3 l=mix(vec3(1.05,.98,.92),mix(uHor,uZen,.35)*1.08+.05,fi/2.6); c*=1.-.2*smoothstep(th-R*.05,th,r); c=mix(c,l*(1.+.10*smoothstep(th+R*.03,th,r)),step(th,r)); }
         al=1.-smoothstep(uR*.93,uR*.955,r+(vn(u*4.+9.)-.5)*uR*.10); gl_FragColor=vec4(c,al*uB*(1.-uEyes)); }`, { uB: this.uB, uR: this.uR })); this.hueco.renderOrder = 3; this.hueco.frustumCulled = false; this.otro.add(this.hueco);
@@ -66,7 +66,10 @@ export class Cruce {
   velo(g: Game) { if (g.scene.id !== 'corazon' || g.beat?.id !== 'cruce' || !g.flags.solto) return 0; const f = g.flags.otro ?? 0; return f > 0 ? 1 - smooth(0.05, 1.7, f) : smooth(0.8, 0.1, g.p.y + g.p.eye - POOL6.y); }
   espejo(ver: boolean) { this.haz.visible = ver && !this.fuera; }
   frame(dt: number, g: Game) {
-    const on = g.scene.id === 'corazon'; this.group.visible = on; if (!on) { this.uA.value = 0; return; } const f = g.flags.otro ?? 0; this.fuera = f > 0 ? 1 : 0; this.haz.visible = !f; this.otro.visible = f > 0;
+    const nu = g.scene.id === 'nubes', on = g.scene.id === 'corazon' || nu; this.group.visible = on; if (!on) { this.uA.value = 0; return; } this.nubes.visible = !nu; this.otro.position.set(POOL6.x, POOL6.y, POOL6.z);
+    if (nu) { // ya abajo, el agujero sigue ahí arriba: la tormenta es del tamaño de un charco, y llueve sólo donde está
+      const R = 9.4; this.haz.visible = false; this.otro.visible = g.p.y > 0.5 || g.p.z > -190; this.otro.position.set(0, 58, 9); this.uB.value = 1; this.uR.value = R; this.hueco.scale.set(R, 1, R); this.lluvia.scale.set(R, 60, R); return; }
+    const f = g.flags.otro ?? 0; this.fuera = f > 0 ? 1 : 0; this.haz.visible = !f; this.otro.visible = f > 0;
     this.uA.value = ease(this.uA.value, 1, 0.6, dt); this.uB.value = 1; if (!f) return;
     // el agujero se agranda un poco mientras me alejo: no se pierde de vista
     const R = 4.4 + f * 0.55; this.uR.value = R; this.hueco.scale.set(R, 1, R); this.lluvia.scale.set(R, 62, R); this.nubes.rotation.y = f * 0.004;

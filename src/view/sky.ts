@@ -8,8 +8,8 @@ const K = (h: number, zen: number, hor: number, sun: number, i: number, amb: num
 const KEYS: Key[] = [
   K(0, 0x0b1233, 0x20285c, 0x93a6ff, 0.42, 0.42, [0.35, 0.8, -0.5], 1),
   K(4.6, 0x151d50, 0x564a86, 0xb7a0dc, 0.42, 0.5, [0.35, 0.7, -0.5], 1),
-  K(5, 0x232f70, 0xb07c98, 0xe8a09a, 0.4, 0.62, [-0.3, 0.03, -0.95], 0.8),
-  K(5.5, 0x40589c, 0xf3b08e, 0xffb389, 1.3, 0.85, [-0.3, 0.09, -0.95], 0.35),
+  K(5, 0x232f70, 0xb07c98, 0xe8a09a, 0.4, 0.62, [-0.3, 0.03, -0.95], 0.6),
+  K(5.5, 0x40589c, 0xf3b08e, 0xffb389, 1.3, 0.85, [-0.3, 0.09, -0.95], 0.1),
   K(6.2, 0x5b8cc0, 0xffdcaa, 0xffc887, 2.1, 1.0, [-0.32, 0.2, -0.93], 0),
   K(7.2, 0x5c9fce, 0xfff0cb, 0xffe0a8, 2.7, 1.1, [-0.34, 0.36, -0.88], 0),
   K(12, 0x4a9bcd, 0xe8f0da, 0xfff4da, 3, 1.1, [0.3, 1, 0.3], 0),
@@ -40,7 +40,7 @@ export function applySky(e: Env, kind: string | undefined, out: Light, alba?: nu
   if (alba !== undefined && h < 9) { const az = alba * Math.PI / 180, al = lerp(0.12, 0.56, clamp((h - 5.6) / 1.1)); U.uSunD.value.set(Math.sin(az) * Math.cos(al), Math.sin(al), -Math.cos(az) * Math.cos(al)); }
   U.uStars.value = night * (1 - smooth(0.1, 0.5, st));
   U.uCubre.value = clamp(0.30 + st * 0.72); U.uFrente.value = e.frente * lerp(1, 0.35, smooth(0.5, 1, st)); U.uStorm.value = st;
-  U.uNubeC.value.copy(NUBE).lerp(U.uHor.value, 0.35).multiplyScalar(lerp(1, 0.16, nite)).lerp(T.lerpColors(NUBE_S, c(0x2a3260), nite), smooth(0.05, 0.7, st));
+  const alb = smooth(4.7, 5.2, h) * smooth(6.7, 5.9, h); U.uNubeC.value.copy(NUBE).lerp(U.uHor.value, lerp(0.35, 0.62, alb)).multiplyScalar(lerp(1, 0.16, nite)).lerp(T.lerpColors(NUBE_S, c(0x2a3260), nite), smooth(0.05, 0.7, st));
   U.uNubeS.value.copy(T.lerpColors(TOR, TOR_N, nite));
   if (st < 0.3 && e.frente < 0.2) U.uNubeS.value.lerp(T.copy(U.uHor.value).multiplyScalar(0.8), 0.7);
   U.uFogC.value.copy(U.uHor.value).lerp(U.uZen.value, 0.18);

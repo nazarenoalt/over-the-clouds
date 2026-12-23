@@ -61,18 +61,18 @@ export function streamMesh(s: Stream, pies: { x: number; z: number; r: number }[
 export interface PoolView { def: Pool; mesh: THREE.Mesh; u: Record<string, THREE.IUniform> }
 export function poolMesh(p: Pool, big: boolean): PoolView {
   const g = big ? new THREE.CircleGeometry(p.r, 64) : new THREE.CircleGeometry(p.r * 1.18, 40); g.rotateX(-Math.PI / 2);
-  const u: Record<string, THREE.IUniform> = { ...U, uRing, tMir: { value: null }, mMir: { value: new THREE.Matrix4() }, uR: { value: p.r }, uC: { value: new THREE.Vector2(p.x, p.z) }, uDrops: { value: 0 }, uBig: { value: big ? 1 : 0 }, uBrillo: { value: 1 } };
+  const u: Record<string, THREE.IUniform> = { ...U, uRing, tMir: { value: null }, mMir: { value: new THREE.Matrix4() }, uR: { value: p.r }, uC: { value: new THREE.Vector2(p.x, p.z) }, uDrops: { value: 0 }, uBig: { value: big ? 1 : 0 }, uBrillo: { value: 1 }, uFaz: { value: new THREE.Vector4() } };
   const m = new THREE.ShaderMaterial({ transparent: true, uniforms: u as any, vertexShader: `uniform mat4 mMir; varying vec4 vM; varying vec2 vUv; ${VERT_HEAD} void main(){ vUv=uv; vec4 wp=modelMatrix*vec4(position,1.); vP=wp.xyz; vWN=vec3(0,1,0); vAO=1.; vSeed=0.; vM=mMir*wp; vec4 c=projectionMatrix*viewMatrix*wp; vPeri=clamp(length(c.xy/max(c.w,.2))*.8,0.,1.6); vR=length(wp.xyz-uCam); gl_Position=c; }`,
-    fragmentShader: /* glsl */`uniform sampler2D tMir; uniform float uR,uDrops,uBig,uBrillo; uniform vec2 uC; varying vec4 vM; ${COMMON}
-    void main(){ vec3 V=normalize(uCam-vP); vec2 q=vP.xz-uC; float r=length(q),an=atan(q.y,q.x); float bor=uR*(1.+.10*sin(an*2.+1.)+.07*sin(an*5.+2.4)+.03*sin(an*9.));
+    fragmentShader: /* glsl */`uniform sampler2D tMir; uniform float uR,uDrops,uBig,uBrillo; uniform vec2 uC; uniform vec4 uFaz; varying vec4 vM; ${COMMON}
+    void main(){ vec3 V=normalize(uCam-vP); float calma=uFaz.w>0.?smoothstep(uFaz.w*.75,uFaz.w*1.7,length(V+uFaz.xyz)):1.; /* el agua se aquieta delante de la cara */ vec2 q=vP.xz-uC; float r=length(q),an=atan(q.y,q.x); float bor=uR*(1.+.10*sin(an*2.+1.)+.07*sin(an*5.+2.4)+.03*sin(an*9.));
       float k=uBig>.5?0.:r/bor; if(k>1.) discard;
-      vec2 g=gotas(vP.xz*(uBig>.5?.9:2.1),uDrops)*.55+pasos(vP.xz)*.5; g+=(vec2(vn(vP.xz*1.1+uTime*.16),vn(vP.xz*1.1-uTime*.13+9.))-.5)*(.05+uFluye*.10*(uBig>.5?1.:.6));
-      vec2 uv=vM.xy/vM.w; vec2 of=g*(uBig>.5?.05:.10)/(1.+vR*.05); float sp=uSepara*(uBig>.5?.0035:.012)*(.2+vPeri);
+      vec2 g=gotas(vP.xz*(uBig>.5?.9:2.1),uDrops)*.55*calma+pasos(vP.xz)*.5; g+=(vec2(vn(vP.xz*1.1+uTime*.16),vn(vP.xz*1.1-uTime*.13+9.))-.5)*(.05+uFluye*.10*(uBig>.5?1.:.6));
+      vec2 uv=vM.xy/vM.w; vec2 of=g*(uBig>.5?.05:.055)/(1.+vR*.05); float sp=uSepara*(uBig>.5?.0035:.0045)*(.2+vPeri);
       vec3 ref=vec3(texture2D(tMir,uv+of*(1.-sp*9.)+vec2(-sp,0.)).r,texture2D(tMir,uv+of).g,texture2D(tMir,uv+of*(1.+sp*9.)+vec2(sp,0.)).b);
       float fr=pow(1.-max(dot(vec3(0,1,0),V),0.),2.); vec3 col=ref*uBrillo*mix(.86,1.,fr); 
       float cr=dot(g,g); col+=uHor*smoothstep(.02,.35,cr)*.35;
       if(uBig<.5){ // orillas: anillos de papel, cada vez más hondos
-        float h=(1.-k)*7.; float f=fract(h); float o=smoothstep(3.2,0.,h); col*=1.-.34*o*smoothstep(.5,1.,f); col+=uHor*.16*o*smoothstep(.16,.0,f); col=mix(col,uHor*.45+vec3(.05),smoothstep(.94,1.,k)*.6); }
+        float h=(1.-k)*7.; float f=fract(h); float o=smoothstep(3.2,0.,h)*(.12+.88*calma); col*=1.-.34*o*smoothstep(.5,1.,f); col+=uHor*.16*o*smoothstep(.16,.0,f); col=mix(col,uHor*.45+vec3(.05),smoothstep(.94,1.,k)*.6); }
       col+=luces(vP,normalize(vec3(g.x,1.,g.y)),V)*(uBig>.5?.25:.6);
       if(uBig>.5) { float hh=length(vP.xz-uCam.xz); float l=smoothstep(.07,.0,abs(fract(hh*.35-uTime*.12+vn(vP.xz*.12)*1.4)-.5)); col+=vec3(.05,.13,.34)*l*exp(-hh*.045)*uFluye; }
       col=bruma(col); if(uEyes>.001&&uBig<.5) col=mix(col,vec3(.02,.05,.12)+ref*.35,uEyes);

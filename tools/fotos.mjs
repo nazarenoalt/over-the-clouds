@@ -20,9 +20,10 @@ async function navegador() {
     for (;;) {
       const r = await p.evaluate(({ cada }) => {
         const A = window.__ag, dt = 1 / 30; let g = A.g; for (let k = 0; k < 12000; k++) {
-          g = A.g; if (g.over || g.scene.id !== A.escena) return { fin: 1 }; A.step(dt, A.bot(g, dt)); A.view.avanza(dt); A.view.reachT = Math.max(0, A.view.reachT - dt / 1.5); g = A.g; if (g.over || g.scene.id !== A.escena) return { fin: 1 };
+          g = A.g; if (g.over || g.scene.id !== A.escena) return { fin: 1 }; A.step(dt, A.bot(g, dt)); A.view.avanza(dt); g = A.g; if (g.over || g.scene.id !== A.escena) return { fin: 1 };
+          if (A.view.manos.gesto) { const R = A.view.r.render, P = A.view.post; A.view.r.render = () => {}; P.finish = () => {}; A.view.frame(dt, g, A.aj); A.view.r.render = R; delete P.finish; } // los gestos de la mano avanzan aunque no se pinte
           if (g.eyes > 0.3 || g.flags.figura || g.flags.gigante) if (k % 2) A.view.fig.update(dt * 2, g, 0.95, 1);
-          const b = g.beat, en = Math.min(4, (b.max ?? 9) * 0.55); if (A.bot.foto) { const n = A.bot.foto; A.bot.foto = null; for (let q = 0; q < 5; q++) A.view.frame(0.12, g, A.aj); return { b: n, t: g.t.toFixed(0), z: g.p.z.toFixed(0) }; } if (A.bot.mira?.(g.scene.id + '/' + b.id)) continue; if (A.ult !== b.id && g.bt >= en && g.veil < 0.25 || A.ult === b.id && g.t > A.prox) { A.ult = b.id; A.prox = g.t + cada; for (let q = 0; q < 5; q++) A.view.frame(0.12, g, A.aj); return { b: b.id, t: g.t.toFixed(0), z: g.p.z.toFixed(0), tri: A.view.r.info.render.triangles }; }
+          const b = g.beat, en = Math.min(4, (b.max ?? 9) * 0.55); if (A.bot.foto) { const n = A.bot.foto; A.bot.foto = null; for (let q = 0; q < 5; q++) A.view.frame(A.view.manos.gesto ? 0.01 : 0.12, g, A.aj); return { b: n, t: g.t.toFixed(0), z: g.p.z.toFixed(0) }; } if (A.bot.mira?.(g.scene.id + '/' + b.id)) continue; if (g.eyes > 0.06 && g.eyes < 0.92) continue; if (A.ult !== b.id && g.bt >= en && g.veil < 0.25 || A.ult === b.id && g.t > A.prox) { A.ult = b.id; A.prox = g.t + cada; for (let q = 0; q < 5; q++) A.view.frame(0.12, g, A.aj); return { b: b.id, t: g.t.toFixed(0), z: g.p.z.toFixed(0), tri: A.view.r.info.render.triangles }; }
         } return { fin: 2 };
       }, { cada });
       if (r.fin) { if (r.fin === 2) fallas.push(`escena ${i}: no termina`); break; }
