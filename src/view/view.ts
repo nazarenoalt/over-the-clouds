@@ -92,7 +92,7 @@ export class View {
       case 'botaza': { const b = this.put(bootGeo(0x4d5488, 0x343a68, 0x23274c, true, 2), M.bota, x, y - 0.4, z, Math.PI + p.r, 58); b.castShadow = false; const w = waterfall(6, 19.5, 1); w.position.set(x, 1.2, z + 58 * 0.052); b.updateMatrix(); this.level.add(w); w.position.set(x - Math.sin(p.r) * 2, 0.4, z + 3.2); w.position.z += 0; this.emis(x, 8, z + 12, 26, 0x5a86ff, 1.6); this.emis(x * 0.72, 2.2, z + 9, 15, 0x9fc4ff, 1.3); break; }
       case 'cascada': { const w = waterfall(3.4, 11); w.position.set(x, y - 0.6, z); w.rotation.y = p.r; this.level.add(w); break; }
       case 'nubecita': { const r = p.s ?? 12, alto = 17, c = this.put(nubecita(), M.nubecita, x, y + alto, z, p.r ?? 0, r); c.receiveShadow = false; c.castShadow = false; const l = cortina(r * 0.72, alto + 1.5); l.position.set(x, y - 1.2, z); this.level.add(l); this.anims.push((_q, _dt, t) => { c.position.y = y + alto + Math.sin(t * 0.35) * 0.35; }); break; }
-      case 'humo': { const h = smoke(13, 74, 0, 0.95, 1); h.mesh.position.set(x, y + 3, z); this.level.add(h.mesh); break; }
+      case 'humo': { const h = smoke(21, 94, 0, 1, 1); h.mesh.position.set(x, y + 3, z); this.level.add(h.mesh); break; }
     }
   }
 
