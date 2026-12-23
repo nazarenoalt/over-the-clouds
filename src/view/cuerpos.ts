@@ -60,7 +60,7 @@ export function mallaPersona(o: PersonOpts, m: Medidas, marco: (j: string) => TH
     for (const [n, s] of [['L', -1], ['R', 1]] as const) {
       tela.parte({ j: 'fore' + n, c: o.coat, k: 0.03 * k, kj: 0.03 * k, rug: (x, y, z) => k * 0.0052 * seno(y / k * 118 + seno(Math.atan2(x, z) * 2) * 1.3) * (smooth(-0.075, -0.02, y / k) * smooth(0.085, 0.02, y / k) + 0.55 * smooth(-0.07, -0.115, y / k)) })
         .cono([-s * 0.008 * k, 0, 0], [0, -0.17 * k, 0], 0.054 * w, 0.046 * w, { j: 'arm' + n }).cono([0, 0, 0], [0, -0.13 * k, 0], 0.047 * w, 0.057 * w)
-        .caja([0, -0.255 * k, 0], [0.12 * k, 0.12 * k, 0.12 * k], 0.002, { resta: true, k: 0.004 * k }).cono([0, -0.2 * k, 0], [0, -0.08 * k, 0], 0.056 * w, 0.032 * w, { resta: true, k: 0.006 * k });
+        .caja([0, -0.255 * k, 0], [0.12 * k, 0.12 * k, 0.12 * k], 0.002, { resta: true, k: 0.004 * k }).cono([0, -0.2 * k, 0], [0, -0.1 * k, 0], 0.05 * w, 0.028 * w, { resta: true, k: 0.006 * k });
       tela.parte({ j: 'fore' + n, c: V(c2, AMARILLO), k: 0.004 * k, kj: 0.004 * k, papel: 0.6 }).aro(14, a => [Math.cos(a) * 0.0545 * w, -0.131 * k, seno(a) * 0.0545 * w], V(0.0085, 0.0125) * k);
       // manos chicas, el pulgar hacia adelante
       mano.parte({ j: 'fore' + n, c: PIEL, papel: 0.12, kj: 0.016 * k }).cono([0, -0.1 * k, 0], [0, -0.15 * k, 0], 0.019 * k, 0.018 * k).ovalo([0, -0.163 * k, 0], [0.0165 * k, 0.03 * k, 0.026 * k]);
@@ -98,7 +98,7 @@ export function mallaPersona(o: PersonOpts, m: Medidas, marco: (j: string) => TH
       const hebra = (x: number, y: number, z: number) => hd * 0.022 * seno(Math.atan2(x, z) * 15 + y / hd * 2.6 + seno(y / hd * 3)) * smooth(0.25, 0.7, Math.hypot(x, z) / hd);
       pelo.parte({ j: 'neck', c: PELO, papel: 0.7, kj: 0.16 * hd, rug: hebra }).ovalo(H(0, 1.22, 0.1), H(0.94, 0.9, 1)).ovalo(H(0, 0.72, 0.42), H(0.8, 0.86, 0.62)).ovalo(H(0, 0.6, -0.74), H(0.92, 0.86, 0.86), { resta: true, k: 0.1 * hd }).ovalo(H(0, 0.35, 0.1), H(1.2, 0.42, 0.3), { resta: true, k: 0.12 * hd });
       for (const s of SEN) pelo.cadena([H(s * 0.62, 1.7, -0.3), H(s * 0.88, 1.28, -0.24), H(s * 0.9, 0.98, -0.1)], [0.2 * hd, 0.16 * hd, 0.05 * hd], { k: 0.12 * hd });
-      for (let i = -3; i <= 3; i++) { const q = Math.abs(i + 0.6); pelo.parte({ j: 'neck', c: i === 2 ? 0xa89a94 : PELO, papel: 0.5, k: 0.05 * hd, kj: 0.05 * hd }).cadena([H(0.2 + i * 0.13, 2.02, -0.1), H(0.12 + i * 0.22, 1.84, -0.56 + q * 0.03), H(-0.04 + i * 0.28, 1.5 - (i & 1) * 0.07 - q * 0.05, -0.8 + q * 0.075)], [0.2 * hd, 0.17 * hd, 0.04 * hd], { s: [1, 0.6] }); }
+      for (let i = -3; i <= 3; i++) { const q = Math.abs(i + 0.6); pelo.parte({ j: 'neck', c: i === 2 ? 0xa89a94 : PELO, papel: 0.5, k: 0.05 * hd, kj: 0.05 * hd }).cadena([H(0.12 + i * 0.12, 2.0 - 0.03 * i * i, 0.02), H(0.1 + i * 0.21, 1.83 - 0.036 * i * i, -0.52 + q * 0.035), H(-0.04 + i * 0.28, 1.52 - (i & 1) * 0.08 - q * 0.085, -0.78 + q * 0.08)], [0.2 * hd, 0.17 * hd, 0.04 * hd], { s: [1, 0.6] }); }
     } else {
     pelo.parte({ j: 'neck', c: PELO, papel: 0.6, kj: 0.1 * hd }).ovalo(H(0, 1.12, 0.07), H(0.88, 0.9, 0.9)).ovalo(H(0, 0.7, -0.8), H(0.86, 0.78, 0.78), { resta: true, k: 0.06 * hd });
     for (let i = -3; i <= 3; i++) { const q = Math.abs(i); pelo.parte({ j: 'neck', c: PELO, papel: 0.5, k: 0.05 * hd, kj: 0.05 * hd }).cadena([H(i * 0.15 + 0.04, 1.8, -0.36), H(i * 0.2, 1.58, -0.7 + q * 0.03), H(i * 0.235 + 0.06, 1.3 - (i & 1) * 0.05 - q * 0.06, -0.8 + q * 0.055)], [0.16 * hd, 0.135 * hd, 0.035 * hd], { s: [1, 0.55] }); }

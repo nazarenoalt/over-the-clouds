@@ -32,10 +32,12 @@ export function smoke(w: number, h: number, giro: number, dens = 1, lejos = 0) {
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.frustumCulled = false; return { mesh, u };
 }
 /** cortina de lluvia bajo una nube: hebras de papel que caen en un cilindro abierto */
-export function cortina(r: number, h: number) {
+/** `luz`: la misma lluvia, encendida (la de quien está sentado bajo su propia nube) */
+export function cortina(r: number, h: number, luz = 0) {
   const g = new THREE.CylinderGeometry(r * 0.86, r, h, 40, 1, true); g.translate(0, h / 2, 0);
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U } as any, vertexShader: vert('vec3 wp=(modelMatrix*vec4(position,1.)).xyz; vP=wp; vWN=vec3(0,1,0); vAO=1.; vSeed=0.; vPeri=.5; vR=length(wp-uCam); wp=deforma(wp,vec3(0.)); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);'),
-    fragmentShader: `uniform float uTime,uEyes,uFogD; uniform vec3 uHor,uZen,uFogC; varying vec2 vUv; varying float vR; ${NOISE} void main(){ float a=0.; for(int i=0;i<2;i++){ float n=i==0?84.:131.; float q=vUv.x*n, id=floor(q)+float(i)*300., k=h11(id), y=fract(vUv.y*(1.5+k)+uTime*(.75+.35*k)+k*9.); a+=smoothstep(.5,.12,abs(fract(q)-.5))*smoothstep(0.,.05,y)*smoothstep(.62,.18,y)*step(.25,h11(id+7.))*(i==0?.75:.45); }
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: luz ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { ...U, uLuzA: { value: luz ? 0 : -1 } } as any, vertexShader: vert('vec3 wp=(modelMatrix*vec4(position,1.)).xyz; vP=wp; vWN=vec3(0,1,0); vAO=1.; vSeed=0.; vPeri=.5; vR=length(wp-uCam); wp=deforma(wp,vec3(0.)); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);'),
+    fragmentShader: `uniform float uTime,uEyes,uFogD,uLuzA; uniform vec3 uHor,uZen,uFogC; varying vec2 vUv; varying float vR; ${NOISE} void main(){ float a=0.; for(int i=0;i<2;i++){ float n=i==0?84.:131.; float q=vUv.x*n, id=floor(q)+float(i)*300., k=h11(id), y=fract(vUv.y*(1.5+k)+uTime*(.75+.35*k)+k*9.); a+=smoothstep(.5,.12,abs(fract(q)-.5))*smoothstep(0.,.05,y)*smoothstep(.62,.18,y)*step(.25,h11(id+7.))*(i==0?.75:.45); }
+      if(uLuzA>-.5){ a=0.; for(int i=0;i<3;i++){ float n=61.+float(i)*22.; float q=vUv.x*n, id=floor(q)+float(i)*300., k=h11(id), y=fract(vUv.y*(2.6+1.6*k)+uTime*(.9+.5*k)+k*9.), w=max(.045,fwidth(q)*.8); a+=smoothstep(w,0.,abs(fract(q)-.2-.6*h11(id+3.)))*smoothstep(0.,.025,y)*smoothstep(.34,.04,y)*step(.3,h11(id+7.)); } a*=smoothstep(1.,.9,vUv.y)*smoothstep(0.,.02,vUv.y)*smoothstep(.4,1.4,vR); gl_FragColor=vec4(vec3(.30,.56,1.)*a*.95*uLuzA,1.); return; }
       a+=.13; a*=smoothstep(1.,.93,vUv.y)*smoothstep(0.,.05,vUv.y)*smoothstep(1.5,7.,vR); vec3 c=mix(uHor,uZen,.35)*.95+vec3(.16,.18,.24); float f=exp(-pow(vR*uFogD,1.25)); gl_FragColor=vec4(mix(uFogC,c,max(f,.6)),min(a,.9)*(1.-uEyes)); }` });
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.frustumCulled = false; return mesh;
 }

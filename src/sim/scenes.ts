@@ -149,7 +149,7 @@ const s0: SceneDef = {
   start: { psy: psy(0.05, 0.02, 0, 0.02), env: env({ hora: 16.6, frente: 0.35, niebla: 0.22, viento: 0.04 }) },
   level: () => claro(false),
   init(g) {
-    g.kite.state = 'atado'; Object.assign(g.flags, { kx: -2.3, ky: 3.2, kz: -6.4, cometa: 0 });
+    g.kite.state = 'atado'; Object.assign(g.flags, { kx: -2.3, ky: 3.2, kz: -6.4, ax: -3.4, ay: g.level.ground(-3.4, -3.8) + 0.38, az: -3.8, cometa: 0 });
     g.kite.x = -2.3; g.kite.y = 3.2; g.kite.z = -6.4;
     g.thing('tocon', -3.4, -3.8, { r: 3, y: g.level.ground(-3.4, -3.8) + 0.42, arrima: 0.95 });
     g.thing('botas', 1.75, 0.75, { r: 2, again: true, y: 0.4 }); g.thing('taza', -1.25, 1.2, { r: 1.7, again: true, y: 0.3 });
@@ -292,7 +292,7 @@ const s3: SceneDef = {
 // ───────── 4 · el refugio y el fuego ─────────
 const refR = () => new Route([[0, 12, 0, 2.3], [2, -6, -0.4, 1.8], [7, -20, -1.4, 1.7], [-1, -34, -2, 1.7], [-7, -48, -2.2, 1.9], [-2, -62, -1.8, 2.6], [0, -76, -1.2, 8], [0, -86, -1, 10.5], [4, -108, -1, 5]]);
 const refL = lados([[18, 1, 1], [-8, 0.8, 0.9], [-26, 0.9, 0.5], [-40, 0.5, 0.9], [-58, 0.6, 0.6], [-70, 0.3, 0.3], [-124, 0.3, 0.3]]);
-export const TREE = { x: 0, z: -90.5 }, PIT2 = { x: 0, z: -83 };
+export const TREE = { x: 0, z: -90.5 }, PIT2 = { x: 0, z: -83 }, ANCLA = { x: -1.6, z: -83.95 }; // la piedra donde descansa la cometa mientras me caliento
 const RAMAS: [number, number][] = [[4.6, -79.4], [-5.2, -85.6], [5.8, -87.6]];
 const s4: SceneDef = {
   id: 'refugio', place: 'bosque', veil: 'negro', spawn: { x: 0, z: 5, yaw: 0 },
@@ -308,7 +308,7 @@ const s4: SceneDef = {
       props(b) {
         b.add('arbolazo', TREE.x, TREE.z, { id: 'arbolazo', y: b.lv.ground(TREE.x, TREE.z) - 1.2 }); b.solid(TREE.x, TREE.z, 3.1);
         b.add('hoguera', PIT2.x, PIT2.z, { id: 'hoguera' }); b.solid(PIT2.x, PIT2.z, 0.55);
-        b.add('tronco', -3.1, -82.8, { r: 0.25, s: 1 }); b.solid(-3.1, -82.4, 0.55); b.solid(-3, -83.3, 0.55);
+        b.add('roca', ANCLA.x, ANCLA.z, { s: 0.3, r: 1.1 }); b.solid(ANCLA.x, ANCLA.z, 0.25);
         RAMAS.forEach(([x, z], i) => b.add('rama', x, z, { id: 'rama' + i, r: i * 2 }));
         const far = (x: number, z: number) => Math.hypot(x - TREE.x, z - TREE.z) > 13;
         formar(b, R, refL, 14, -122, { dens: 0.8, alto: 0.8, no: (x, z, r) => Math.hypot(x - TREE.x, z - TREE.z) < 13.5 + r });
@@ -317,7 +317,7 @@ const s4: SceneDef = {
       },
     };
   },
-  init(g) { RAMAS.forEach(([x, z], i) => g.thing('rama' + i, x, z, { r: 2.3, y: g.level.ground(x, z) + 0.12, arrima: 0.85 })); g.thing('hoguera', PIT2.x, PIT2.z, { on: false, r: 2.8, y: g.level.ground(PIT2.x, PIT2.z) + 0.25, arrima: 1.25 }); g.thing('zorro', 0, 0, { on: false, r: 2.4, again: true }); g.flags.fuego = 0; g.flags.baja = 0; g.kite.lit = 0; },
+  init(g) { RAMAS.forEach(([x, z], i) => g.thing('rama' + i, x, z, { r: 2.3, y: g.level.ground(x, z) + 0.12, arrima: 0.85 })); g.thing('hoguera', PIT2.x, PIT2.z, { on: false, r: 2.8, y: g.level.ground(PIT2.x, PIT2.z) + 0.25, arrima: 1.25 }); g.thing('zorro', 0, 0, { on: false, r: 2.4, again: true }); g.flags.fuego = 0; g.flags.baja = 0; g.flags.atando = 0; g.kite.lit = 0; },
   beats: () => [
     { id: 'correr', max: 75, goal: [1.5, -78], done: g => g.p.z < -74.5 },
     { id: 'ramas', max: 55, want: 'rama', pull: false, done: g => RAMAS.every((_, i) => g.touched('rama' + i)), env: { rayos: 0.7 }, psy: psy(0.42, 0.4, 0.14, 0.3),
@@ -325,9 +325,9 @@ const s4: SceneDef = {
     { id: 'baja-el-rayo', max: 9, pull: false, enter(g) { const k = g.kite, dx = k.x - g.p.x, dz = k.z - g.p.z, d = Math.hypot(dx, dz) || 1; g.bolt(k.x + dx / d * 17, g.p.y + 40, k.z + dz / d * 17, 1, [k.x, k.y + 0.6, k.z]); g.emit('electrizar'); }, tick(g, dt) { g.kite.lit = ease(g.kite.lit, g.bt > 1.6 ? 1 : 0, 0.8, dt); } },
     { id: 'prender', max: 26, want: 'hoguera', goal: [0.6, -80.8], enter(g) { g.inter.find(i => i.id === 'hoguera')!.on = true; }, done: g => g.touched('hoguera'), exit(g) { g.auto('hoguera'); g.emit('fuego', { x: PIT2.x, y: g.level.ground(PIT2.x, PIT2.z) + 0.4, z: PIT2.z }); } },
     { id: 'abrigo', max: 34, pull: false, env: { tormenta: 0.7, viento: 0.4, rayos: 0.35 }, psy: psy(0.24, 0.24, 0.06, 0.16),
-      enter(g) { g.fox.wet = 1; g.foxAt(9, -72); g.foxTo(2.9, -82.4); Object.assign(g.flags, { baja: 1, bx: PIT2.x + 0.1, bz: PIT2.z }); },
-      // dejo la leña, la cometa baja, y la luz que juntó pasa a la madera
-      tick(g, dt) { g.flags.baja = g.bt < 3.4 ? 1 : 0; if (g.bt > 1.9) g.flags.fuego = ease(g.flags.fuego, 1, 0.6, dt); if (g.bt > 2.6) g.kite.lit = ease(g.kite.lit, 0.25, 0.5, dt); const a = g.inter.find(i => i.id === 'zorro')!; a.x = g.fox.x; a.z = g.fox.z; a.on = g.bt > 9;
+      enter(g) { g.fox.wet = 1; g.foxAt(9, -72); g.foxTo(1.75, -83.45, 0, null, 1.85); Object.assign(g.flags, { baja: 1, bx: PIT2.x + 0.1, bz: PIT2.z }); },
+      // dejo la leña, la cometa baja, y la luz que juntó pasa a la madera. Después descansa ella también: queda atada a una piedra
+      tick(g, dt) { g.flags.baja = g.bt < 3.4 ? 1 : 0; const k = g.kite, an = g.level.ground(ANCLA.x, ANCLA.z); if (g.bt > 4.4 && !g.flags.atando) { g.flags.atando = 1; g.emit('atar', { x: ANCLA.x, y: an + 0.2, z: ANCLA.z }); } if (g.bt > 5.2 && k.state === 'mano') { k.state = 'atado'; Object.assign(g.flags, { kx: -2.7, ky: g.level.ground(-2.7, -85) + 2.25, kz: -85, ax: ANCLA.x, ay: an + 0.2, az: ANCLA.z }); } if (g.bt > 1.9) g.flags.fuego = ease(g.flags.fuego, 1, 0.6, dt); if (g.bt > 2.6) g.kite.lit = ease(g.kite.lit, 0.25, 0.5, dt); const a = g.inter.find(i => i.id === 'zorro')!; a.x = g.fox.x; a.z = g.fox.z; a.on = g.bt > 9;
         if (g.bt > 8 && g.bt < 11) { if (g.fox.pose !== 'sacude') g.emit('sacude', { x: g.fox.x, y: g.fox.y, z: g.fox.z }); g.fox.pose = 'sacude'; g.fox.wet = 1 - (g.bt - 8) / 3; } else if (g.bt >= 11) g.fox.pose = 'echado'; } },
     { id: 'pesan-los-ojos', max: 34, want: 'ojos', pull: false, psy: psy(0.5, 0.5, 0.2, 0.3), done: g => g.eyesTime > 2.5, tick(g) { if (g.bt > 26) g.forceEyes = 1; }, exit(g) { g.forceEyes = 1; } },
     { id: 'adentro', max: 4, pull: false },
@@ -335,6 +335,8 @@ const s4: SceneDef = {
 };
 
 // ───────── 5 · adentro ─────────
+/** de lejos es enorme; a medida que me acerco se va haciendo de un tamaño que puedo tocar */
+export const tamaño = (d: number) => lerp(2.3, 7, smooth(2.6, 18, d));
 export const GRANDE = { x: 0, z: -116 }, BOTAS = [[-15, -72], [15, -76]];
 const s5: SceneDef = {
   id: 'adentro', place: 'adentro', veil: 'negro', spawn: { x: 0, z: 6, yaw: 0 },
@@ -345,18 +347,18 @@ const s5: SceneDef = {
       id: 'adentro', kind: 'adentro', box: [-70, -170, 70, 26], routes: [R], floorOnly: true,
       height: () => -0.05, tint: () => C.negro, grass: () => 0,
       pools: [{ x: 0, z: -70, r: 200, y: 0, id: 'agua', mirror: 'niño' }],
-      props(b) { BOTAS.forEach(([x, z], i) => { b.add('botaza', x, z, { s: 1, v: i, r: i ? -0.12 : 0.1, id: 'botaza' + i }); b.solid(x, z + 2, 9.5); b.solid(x, z - 5, 8); }); },
+      props(b) { BOTAS.forEach(([x, z], i) => { b.add('botaza', x, z, { s: 1, v: i, r: i ? -0.12 : 0.1, id: 'botaza' + i }); b.solid(x, z + 2, 9.5); b.solid(x, z - 5, 8); }); b.solid(GRANDE.x, GRANDE.z, 1); },
     };
   },
-  init(g) { g.kite.state = 'ido'; g.thing('grande', GRANDE.x + 0.1, GRANDE.z + 3.4, { r: 6, y: 2.5, arrima: 3.1 }); g.flags.levanta = 0; g.flags.nube = 0; g.flags.figura = 0; g.grav = 0.7; g.eyes = 0; },
+  init(g) { g.kite.state = 'ido'; g.thing('grande', GRANDE.x - 0.42, GRANDE.z + 0.8, { r: 2.9, y: 1.02, arrima: 1.15 }); /* la rodilla */ g.flags.levanta = 0; g.flags.nube = 0; g.flags.figura = 0; g.grav = 0.7; g.eyes = 0; },
   beats: () => [
     { id: 'chispas', max: 9, pull: false },
     { id: 'cometa-de-luz', max: 24, goal: [0, -30], enter(g) { g.flags.figura = 1; g.emit('figura', { id: 'cometa' }); }, done: g => g.p.z < -20 && g.bt > 12, psy: psy(0.6, 0.7, 0.3, 0.45) },
     { id: 'niño-que-corre', max: 26, goal: [0, -52], enter(g) { g.flags.figura = 2; g.emit('figura', { id: 'niño' }); }, done: g => g.p.z < -40 && g.bt > 13 },
     { id: 'zorro-de-luz', max: 40, goal: [0, -98], enter(g) { g.flags.figura = 3; g.emit('figura', { id: 'zorro' }); }, done: g => g.p.z < -88 && g.bt > 12 },
-    { id: 'alguien', max: 40, goal: [0, -109], want: 'grande', enter(g) { g.flags.figura = 4; g.emit('figura', { id: 'grande' }); }, done: g => g.touched('grande') && g.bt > 6, exit(g) { g.auto('grande'); }, psy: psy(0.45, 0.6, 0.2, 0.3), env: { tormenta: 0.25 } },
+    { id: 'alguien', max: 44, goal: [-0.25, -114], want: 'grande', enter(g) { g.flags.figura = 4; g.emit('figura', { id: 'grande' }); }, done: g => g.touched('grande') && g.bt > 6, exit(g) { g.auto('grande'); }, psy: psy(0.45, 0.6, 0.2, 0.3), env: { tormenta: 0.25 } },
     { id: 'levanta-la-cabeza', max: 13, pull: false, tick(g, dt) { g.flags.levanta = ease(g.flags.levanta, 1, 0.35, dt); if (g.idleLook > 0.5) { const p = g.p; p.pitch = ease(p.pitch, 0.42, 0.7, dt); p.yaw += angDiff(p.yaw, Math.atan2(p.x - GRANDE.x, p.z - GRANDE.z)) * (1 - Math.exp(-0.9 * dt)); } } }, // la mirada sube con la cabeza de él
-    { id: 'la-nube-se-abre', max: 15, pull: false, enter(g) { g.emit('abrir'); }, tick(g, dt) { g.flags.nube = ease(g.flags.nube, 1, 0.28, dt); }, env: { tormenta: 1, viento: 1, gota: 0.8 }, psy: psy(0.8, 0.9, 0.5, 0.7, 0.3) },
+    { id: 'la-nube-se-abre', max: 15, pull: false, enter(g) { g.emit('abrir'); }, tick(g, dt) { g.flags.nube = ease(g.flags.nube, 1, 0.28, dt); if (g.idleLook > 0.5) g.p.pitch = ease(g.p.pitch, 0.5, 0.6, dt); }, env: { tormenta: 1, viento: 1, gota: 0.8 }, psy: psy(0.8, 0.9, 0.5, 0.7, 0.3) },
   ],
 };
 
@@ -527,9 +529,9 @@ const s9: SceneDef = {
           if (q.ending !== 'botas') { if (near(q) < 7) q.sit = ease(q.sit, 1, 0.8, dt); return; }
           q.adult = clamp(q.adult + dt / 7);
           if (q.idleLook > 0.6) { const t = q.bt, d = Math.hypot(1.75 - q.p.x, 0.75 - q.p.z); if (t < 1.2) q.p.yaw += angDiff(q.p.yaw, Math.atan2(q.p.x - 1.75, q.p.z - 0.75)) * (1 - Math.exp(-3 * dt)); q.p.pitch = ease(q.p.pitch, t < 1.2 ? -Math.atan2(q.p.eye - 0.3, Math.max(d, 0.6)) : t < 6.7 ? -0.1 : -1.2, t < 1.2 ? 3 : 1.7, dt); } // las botas, las manos, los pies
-        }, exit(q) { if (q.ending === 'botas') q.adult = 1; else q.flags.figura = 6; } },
+        }, exit(q) { if (q.ending === 'botas') { q.adult = 1; return; } q.flags.figura = 6; const s = [[1, -1.75], [-1.95, 0.15], [0.25, 2]].sort((a, b) => a[0] * q.p.x + a[1] * q.p.z - b[0] * q.p.x - b[1] * q.p.z)[0]; q.flags.dosX = s[0]; q.flags.dosZ = s[1]; } }, // se sientan enfrente de mí, con el fuego en el medio
       { id: 'verse', max: 17, goal: [POOL0.x - 1.2, POOL0.z + 2.2], pull: g.ending !== 'fuego', done: q => q.ending === 'botas' && q.bt > 9 && q.p.z < -14,
-        tick(q, dt) { if (q.ending === 'botas' && dist(q, POOL0.x, POOL0.z) < 3.6 && q.idleLook > 4) { const dx = POOL0.x - q.p.x, dz = POOL0.z - q.p.z; q.p.yaw = ease(q.p.yaw, Math.atan2(-dx, -dz), 0.9, dt); q.p.pitch = ease(q.p.pitch, -0.6, 0.6, dt); } } },
+        tick(q, dt) { if (q.ending === 'fuego' && q.idleLook > 2) { const dx = q.flags.dosX - q.p.x, dz = q.flags.dosZ - q.p.z, k = 1 - Math.exp(-0.7 * dt); q.p.yaw += angDiff(q.p.yaw, Math.atan2(-dx, -dz)) * k; q.p.pitch += (-0.04 - q.p.pitch) * k; } if (q.ending === 'botas' && dist(q, POOL0.x, POOL0.z) < 3.6 && q.idleLook > 4) { const dx = POOL0.x - q.p.x, dz = POOL0.z - q.p.z; q.p.yaw = ease(q.p.yaw, Math.atan2(-dx, -dz), 0.9, dt); q.p.pitch = ease(q.p.pitch, -0.6, 0.6, dt); } } },
       { id: 'amanece', max: 34, goal: en(g.level.def.routes[0], -100), env: { niebla: 0.2 }, enter(q) { if (q.ending === 'botas') { const z = q.inter.find(i => i.id === 'zorro')!; z.x = 0.9; z.z = -1; z.y = q.level.ground(0.9, -1) + 0.6; q.foxTo(0.9, -1, 0, 'sentado', -0.23); } }, // el zorro también se queda a verlo
         tick(q, dt) { q.envT.hora = Math.min(6.75, q.envT.hora + dt * 0.045);
         if (q.idleLook > 5 && q.bt > (q.ending === 'fuego' ? 20 : 8)) { q.p.yaw += angDiff(q.p.yaw, -0.23) * (1 - Math.exp(-0.4 * dt)); q.p.pitch = ease(q.p.pitch, 0.2, 0.4, dt); } }, // si nadie mueve la mirada, va sola hacia donde sale el sol

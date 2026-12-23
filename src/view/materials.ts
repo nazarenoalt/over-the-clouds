@@ -197,7 +197,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         #else
           vec2 pl=plano(vP,N);
         #endif
-        float bri=0.; vec3 capas=vec3(1.); float lineaI=0.; float tinteI=.3;
+        float bri=0.; vec3 capas=vec3(1.); float lineaI=0.; float haloI=0.; float tinteI=.3;
         #ifdef CURVAS
           float hh=vP.y*uPaso+(fbm3(vP.xz*.11)-.4)*1.5+(vn(vP.xz*1.9+vP.y*.7)-.5)*.16+(vn(vP.xz*7.+vP.y*3.)-.5)*.05*(1.-fz);
           hh+=uCorre*.075+uFluye*(.30+pr)*1.1*vn(vP.xz*.07+uTime*.035)+uFluye*pr*.55*sin(uTime*.31+vP.x*.07+vP.y*.5);
@@ -209,7 +209,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
           #endif
           float sp=min(uSepara*(.10+pr*.9)*.17,aw*(3.+uRes.y*.010))*(1.-.85*llano);
           capas=mix(vec3(hoja(hh-sp,aw),hoja(hh,aw),hoja(hh+sp,aw)),vec3(1.),llano*pl1);
-          float ff=fract(hh); lineaI=(1.-smoothstep(0.,max(.05,aw*2.),ff))*(1.-smoothstep(.4,1.2,aw)); tinteI=h11(floor(hh)+3.);
+          float ff=fract(hh); lineaI=(1.-smoothstep(0.,max(.05,aw*2.),ff))*(1.-smoothstep(.4,1.2,aw)); { float an=1./max(aw*20.,.02); haloI=(exp(-ff*an)+.6*exp(-(1.-ff)*an*1.8))*(1.-smoothstep(.12,.5,aw)); } lineaI*=uEyes>.001?step(ff,max(.012,aw*2.4))*.999+.001:1.; tinteI=h11(floor(hh)+3.);
           // cada hoja, un papel apenas distinto
           float tw=h11(floor(hh)+9.); diffuseColor.rgb*=mix(mix(vec3(1.06,1.,.92),vec3(.92,.98,1.08),tw),vec3(1.),llano*pl2);
         #else
@@ -220,7 +220,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
             float cara=clamp(uFluye*1.5-.25,0.,1.)*smoothstep(.30,.75,pr)*step(.35,h11(cy*3.+vSeed*91.)); float de=length(vec2(abs(da)-mix(.0,.46,cara),fy*2.1)*vec2(1.,1.+.5*cara));
             float ojo=smoothstep(.62,.18,de); hv=mix(hv,de*11.-uCorre*.25,ojo*(.55+.45*cara)); float pup=smoothstep(.17,.09,de)*cara+.5*smoothstep(.10,.05,de);
             float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.3;
-            capas=vec3(hoja(hv*.5-sp,aw*.5),hoja(hv*.5,aw*.5),hoja(hv*.5+sp,aw*.5)); lineaI=(1.-smoothstep(0.,max(.08,aw*2.),fract(hv*.5)))*(1.-smoothstep(.4,1.,aw)); tinteI=.55+.4*cara; diffuseColor.rgb*=1.-.75*pup; capas+=.5*cara*smoothstep(.05,.03,length(vec2(abs(da)-.40,fy*2.1+.05)));
+            capas=vec3(hoja(hv*.5-sp,aw*.5),hoja(hv*.5,aw*.5),hoja(hv*.5+sp,aw*.5)); lineaI=(1.-smoothstep(0.,max(.08,aw*2.),fract(hv*.5)))*(1.-smoothstep(.4,1.,aw)); haloI=exp(-fract(hv*.5)/max(aw*10.,.02))*(1.-smoothstep(.2,.8,aw)); tinteI=.55+.4*cara; diffuseColor.rgb*=1.-.75*pup; capas+=.5*cara*smoothstep(.05,.03,length(vec2(abs(da)-.40,fy*2.1+.05)));
           #elif defined(CUERPO)
             // el papel va pegado al cuerpo: se mueve con él, y en la piel casi no se nota
             float hv=qL.y*1.3+vn(pl*2.3)*1.6+vn(pl*9.)*.2+uCorre*.11+uFluye*(.3+pr)*.5*sin(uTime*.23+vP.y*.6); float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.22;
@@ -288,11 +288,29 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
             f=clamp(f*1.05,0.,1.);
           #endif
           outgoingLight=mix(outgoingLight,fc,f); }
-        // ojos cerrados: queda sólo el canto de cada hoja y lo que suena
-        if(uEyes>.001){ float at=exp(-vR*.022); vec3 in1=vec3(.004,.005,.016)+tintaInterior(tinteI)*(lineaI*.85+pli*.16)*at*(.45+.55*sin(uTime*.6+vP.y*.8+vR*.12)*.5+.3)+anC*an2*1.5+vec3(1.,.45,.18)*bri;
+        // ojos cerrados: queda el calor de cada luz, el canto de las hojas que sigue brillando y lo que suena
+        if(uEyes>.001){ float at=exp(-vR*.030), late=.72+.28*sin(uTime*.6+vP.y*.8+vR*.12); vec3 in1=vec3(.004,.005,.016), cal=vec3(0.);
+          float ond=0.; for(int i=0;i<${LUCES};i++){ vec3 L=uLuz[i].xyz-vP; float d2=dot(L,L), r=uLuz[i].w, at2=pow(clamp(1.-d2/(r*r),0.,1.),2.)/(1.+d2*.30), k=max(uLuzC[i].r,uLuzC[i].b)*at2; cal+=uLuzC[i]*at2; ond+=min(k,.9)*smoothstep(.8,1.9,sqrt(d2))*pow(.5+.5*cos(sqrt(d2)*5.2-uTime*1.25),14.); } float ca=clamp(max(cal.r,max(cal.g,cal.b))*1.4,0.,1.); // el calor llega en ondas, como una gota en el agua
+          vec3 ti=mix(vec3(.10,.17,.55),vec3(.10,.42,.58),tinteI); ti=ca<.5?mix(ti,vec3(.62,.20,.46),ca*2.):mix(vec3(.62,.20,.46),vec3(1.,.42,.12),ca*2.-1.);
           #if defined(HOJA) || defined(PASTO)
-            in1+=tintaInterior(h21(floor(vP.xz*2.)))*.10*at;
+            float pu=1.;
+            #ifdef PASTO
+              pu=smoothstep(.45,1.,vAO);
+            #endif
+            in1+=mix(ti,vec3(.10,.30,.52),.25)*(.05+.16*ca)*at*pu*late;
+          #else
+            in1+=ti*(lineaI*.55+haloI*.16)*at*late;
           #endif
+          float bo=pow(1.-max(dot(N,V),0.),2.4);
+          #ifdef CUERPO
+            in1+=(baseC*1.1+vec3(.02,.016,.012))*(bo*1.5+.05)*(1.+ca*1.4);
+          #else
+            in1+=ti*bo*.05*at;
+          #endif
+          #ifdef CUERPO
+            ond*=.15;
+          #endif
+          in1+=cal*(.016+.045*baseC)+ti*min(ond,1.4)*.30+(anC*1.5+ti*pli)*an2+vec3(1.,.45,.18)*bri; 
           in1+=baseC*uGlow*.8; outgoingLight=mix(outgoingLight,in1,uEyes); }
         #include <opaque_fragment>`)
       .replace('#include <fog_fragment>', '');

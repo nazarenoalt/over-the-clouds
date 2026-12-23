@@ -107,6 +107,7 @@ export class Mundo {
       case 'soltarse': case 'cruzar': golpe(m, 'agua0', 0.8, { tono: 0.55, eco: 0.9 }); golpe(m, 'agua2', 0.5, { tono: 0.42, eco: 1, t: 0.12 }); for (let q = 0; q < 9; q++) golpe(m, 'gota', 0.24, { x: p.x + (r() - 0.5) * 6, y: p.y + 4, z: p.z + (r() - 0.5) * 6, ref: 3, t: 0.5 + q * 0.33 + r() * 0.2, tono: 0.8 + r() * 0.9, eco: 0.9 }); break;
       case 'salir': golpe(m, 'papel', g.scene.veil === 'papel' ? 0.5 : 0.24, { tono: 0.72, eco: 0.5 }); break;
       case 'escena': if (g.scene.veil === 'papel') golpe(m, 'papel', 0.4, { tono: 0.85, eco: 0.4, t: 0.4 }); break;
+      case 'atar': golpe(m, 'lito', 0.3, { ...en, ref: 2, tono: 2.1 }); golpe(m, 'papel', 0.25, { ...en, ref: 2, tono: 1.4 }); break;
       case 'tocar': { const i = e.id ?? '', o = { ...en, ref: 2 }; if (i === 'taza') golpe(m, 'lito', 0.35, { ...o, tono: 5.2 }); else if (i === 'charco') { for (let q = 0; q < 4; q++) golpe(m, 'gota', 0.3, { ...o, t: q * 0.11, tono: 1.5 + r() }); } else if (i === 'botas') golpe(m, 'agua1', 0.5, { ...o, tono: 0.6 }); else if (i.startsWith('rama')) { golpe(m, 'lito', 0.5, { ...o, tono: 1.4 }); golpe(m, 'pasto1', 0.4, o); } else if (i.startsWith('panel')) { golpe(m, 'tambor', 0.7, { ...o, tono: 1.1, eco: 0.9 }); golpe(m, 'lito', 0.4, { ...o, tono: 1.5, eco: 0.9 }); } else if (i === 'zorro') golpe(m, 'aliento', 0.8, { ...o, tono: 1.7 }); else if (i === 'hoguera') golpe(m, 'papel', 0.4, o); break; }
     }
   }
