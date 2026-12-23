@@ -4,6 +4,8 @@ import { SCENES } from './scenes';
 
 /** Los cinco valores de deformación que comparten todas las superficies. */
 export interface Psy { respira: number; fluye: number; curva: number; separa: number; deshace: number }
+/** `fin`: dónde termina, si cae en algo */
+export interface Rayo { x: number; y: number; z: number; t: number; power: number; seed: number; fin?: [number, number, number] }
 export interface Env { tormenta: number; hora: number; niebla: number; viento: number; frente: number; rayos: number; mojado: number; gota: number }
 export interface Input { mx: number; mz: number; run: boolean; jump: boolean; touch: boolean; eyes: boolean; dyaw: number; dpitch: number }
 export const NOTHING: Input = { mx: 0, mz: 0, run: false, jump: false, touch: false, eyes: false, dyaw: 0, dpitch: 0 };
@@ -58,7 +60,7 @@ export class Game {
   idle = 0; idleLook = 0; hint: string | null = null; adult = 0; sit = 0;
   /** segundos de tormenta vivida afuera y de refugio */
   lived = 0; sheltered = 0;
-  bolts: { x: number; y: number; z: number; t: number; power: number; seed: number }[] = [];
+  bolts: Rayo[] = [];
   boltT = 8; grav = 1;
   /** velocidad vertical impuesta (caer al charco, volar con la cometa) */
   carry = 0;
@@ -120,8 +122,8 @@ export class Game {
   /** lo que el jugador no hizo, pasa igual */
   auto(id: string) { const i = this.inter.find(q => q.id === id); if (i && !i.done) this.touch(i); }
 
-  bolt(x: number, y: number, z: number, power = 1) {
-    this.bolts.push({ x, y, z, t: 0, power, seed: this.rng() * 1000 });
+  bolt(x: number, y: number, z: number, power = 1, fin?: [number, number, number]) {
+    this.bolts.push({ x, y, z, t: 0, power, seed: this.rng() * 1000, fin });
     this.emit('rayo', { x, y, z, v: power });
   }
   foxTo(x: number, z: number, run = 0) { this.fox.tx = x; this.fox.tz = z; this.fox.run = run; if (this.fox.pose !== 'salta') this.fox.pose = 'pie'; }

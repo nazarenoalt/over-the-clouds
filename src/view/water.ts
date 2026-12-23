@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lerp } from '../core/math';
+import { lerp, smooth } from '../core/math';
 import type { Pool, Stream } from '../sim/level';
 import { NOISE, SKY, U, VERT_HEAD } from './materials';
 
@@ -7,7 +7,7 @@ export const RINGS = 8;
 export const uRing = { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -99, 0)) };
 
 const COMMON = /* glsl */`
-uniform float uTime,uFluye,uSepara,uStorm,uEyes,uGota,uFogD,uWet,uCueva; uniform vec3 uCam,uFogC; uniform vec4 uLuz[6]; uniform vec3 uLuzC[6]; uniform vec4 uRing[${RINGS}];
+uniform float uTime,uNubes,uFluye,uSepara,uStorm,uEyes,uGota,uFogD,uWet,uCueva; uniform vec3 uCam,uFogC; uniform vec4 uLuz[6]; uniform vec3 uLuzC[6]; uniform vec4 uRing[${RINGS}];
 varying vec3 vP; varying vec2 vUv; varying float vPeri; varying float vR;
 ${NOISE}
 ${SKY}
@@ -19,25 +19,40 @@ vec3 bruma(vec3 c){ float f=1.-exp(-pow(vR*uFogD,1.25)); return mix(c,uFogC,f); 
 `;
 const VERT = /* glsl */`varying vec2 vUv; ${VERT_HEAD} void main(){ vUv=uv; vec4 wp=modelMatrix*vec4(position,1.); vP=wp.xyz; vWN=vec3(0,1,0); vAO=1.; vSeed=0.; wp.xyz=deforma(wp.xyz,vec3(0.,.35,0.)); gl_Position=projectionMatrix*viewMatrix*wp; }`;
 
-export function streamMesh(s: Stream) {
-  const pts: [number, number, number, number][] = [];
-  for (let i = 0; i < s.pts.length - 1; i++) { const a = s.pts[i], b = s.pts[i + 1], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.2); for (let k = 0; k < n; k++) pts.push([0, 1, 2, 3].map(q => lerp(a[q], b[q], k / n)) as any); }
-  pts.push(s.pts[s.pts.length - 1]);
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [], A = 8; let al = 0;
-  pts.forEach((p, i) => { const q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1; if (i) al += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-    for (let k = 0; k <= A; k++) { const u = k / A * 2 - 1, w = p[3] * 1.42 * u; pos.push(p[0] - dz / l * w, p[2] - Math.abs(u) ** 3 * 0.03, p[1] + dx / l * w); uv.push(u, al); }
+const catmull = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+/** El arroyo es una cinta que sigue el cauce; donde se empina, cae a escalones y se vuelve tiras blancas. `pies`: piedras que lo parten. */
+export function streamMesh(s: Stream, pies: { x: number; z: number; r: number }[] = []) {
+  const P = s.pts, pts: { x: number; z: number; y: number; w: number }[] = [], cae = (i: number) => P[i + 1] && (P[i][2] - P[i + 1][2]) / (Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) || 1) > 0.45;
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i], b = P[i + 1], o = P[Math.max(i - 1, 0)], q = P[Math.min(i + 2, P.length - 1)], c = cae(i); let u = i, d = i + 1, h = 1; if (c) { while (u > 0 && cae(u - 1)) u--; while (cae(d)) d++; const H = P[u][2] - P[d][2]; h = H / Math.max(1, Math.round(H / 1.25)); }
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], a[2] - b[2]) / (c ? 0.2 : 0.8));
+    for (let k = 0; k < n; k++) { const t = k / n; let y = lerp(a[2], b[2], t); if (c) { const f = (y - P[d][2]) / h + 1e-6, e = Math.floor(f); y = P[d][2] + (e + smooth(0, 0.42, f - e)) * h; } pts.push({ x: catmull(o[0], a[0], b[0], q[0], t), z: catmull(o[1], a[1], b[1], q[1], t), y, w: lerp(a[3], b[3], t) }); }
+  }
+  const z = P[P.length - 1]; pts.push({ x: z[0], z: z[1], y: z[2], w: z[3] });
+  // cuánto cae en cada punto, y la espuma que queda al pie
+  const ca = pts.map((p, i) => { const q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)]; return smooth(0.5, 2.2, (o.y - q.y) / (Math.hypot(q.x - o.x, q.z - o.z) || 1)); }), al = [0]; for (let i = 1; i < pts.length; i++) al.push(al[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y, pts[i].z - pts[i - 1].z));
+  const pie = pts.map((_, i) => { let m = 0; for (let k = i - 1; k >= 0 && al[i] - al[k] < 1.5; k--) m = Math.max(m, ca[k] * (1 - (al[i] - al[k]) / 1.5)); return m * (1 - ca[i]); });
+  const pos: number[] = [], uv: number[] = [], cc: number[] = [], idx: number[] = [], A = 10;
+  pts.forEach((p, i) => { const q = pts[Math.min(i + 2, pts.length - 1)], o = pts[Math.max(i - 2, 0)], dx = q.x - o.x, dz = q.z - o.z, l = Math.hypot(dx, dz) || 1, em = Math.max(ca[i], pie[i]);
+    for (let k = 0; k <= A; k++) { const u = k / A * 2 - 1, w = p.w * 1.42 * u; pos.push(p.x - dz / l * w, p.y - Math.abs(u) ** 3 * (0.03 + em * 0.5) + em * 0.07 * Math.sin(u * 9 + i * 0.7), p.z + dx / l * w); uv.push(u, al[i]); cc.push(ca[i], pie[i]); }
     if (i) for (let k = 0; k < A; k++) { const d = i * (A + 1) + k, e = d - A - 1; idx.push(e, e + 1, d, e + 1, d + 1, d); } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: { ...U, uRing, uVel: { value: s.speed } } as any, vertexShader: VERT, fragmentShader: /* glsl */`uniform float uVel; ${COMMON}
-    void main(){ vec3 V=normalize(uCam-vP); float al=vUv.y,ac=vUv.x; float rap=1.+.5*(1.-ac*ac);
-      vec2 q=vec2(ac*2.4,al*.62-uTime*uVel*.85*rap); float a=vn(q*vec2(1.3,1.)),b=vn(q*vec2(2.9,1.9)+vec2(uTime*.1,4.)),c=vn(q*vec2(6.5,3.6)-vec2(uTime*.15,9.));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aCae', new THREE.Float32BufferAttribute(cc, 2)); g.setIndex(idx);
+  const uPie = { value: Array.from({ length: 5 }, (_, i) => pies[i] ? new THREE.Vector3(pies[i].x, pies[i].z, pies[i].r) : new THREE.Vector3(0, 0, -99)) };
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: { ...U, uRing, uVel: { value: s.speed }, uPie } as any, vertexShader: 'attribute vec2 aCae; varying vec2 vCae;' + VERT.replace('vUv=uv;', 'vUv=uv; vCae=aCae;'), fragmentShader: /* glsl */`uniform float uVel; uniform vec3 uPie[5]; varying vec2 vCae; ${COMMON}
+    void main(){ vec3 V=normalize(uCam-vP); float al=vUv.y,ac=vUv.x;
+      vec2 q=vec2(ac*2.4,al*.62-uTime*uVel*1.1); float a=vn(q*vec2(1.3,1.)),b=vn(q*vec2(2.9,1.9)+vec2(uTime*.1,4.)),c=vn(q*vec2(6.5,3.6)-vec2(uTime*.15,9.));
       vec2 g=gotas(vP.xz*1.6,uGota*.8)+pasos(vP.xz)*.8; vec3 N=normalize(vec3((a-.5)*.5+(c-.5)*.22+g.x*.6,1.,(b-.5)*.55+(c-.5)*.2+g.y*.6));
-      float fr=.12+.88*pow(1.-max(dot(N,V),0.),3.2); vec3 R=reflect(-V,N); R.y=abs(R.y);
-      float luz=dot(uHor+uZen,vec3(.33)); vec3 hondo=mix(vec3(.035,.17,.19),vec3(.10,.38,.36),a*.8+.2*abs(ac)); hondo*=.18+luz*1.05;
-      vec3 col=mix(hondo,sky(R,0.),fr); col+=luces(vP,N,V);
+      float fr=(.12+.88*pow(1.-max(dot(N,V),0.),3.2))*(1.-vCae.x*.7); vec3 R=reflect(-V,N); R.y=abs(R.y);
+      float luz=dot(uHor+uZen,vec3(.33)); vec3 hondo=mix(vec3(.035,.15,.17),vec3(.12,.34,.31),a*.8+.2*abs(ac)); hondo*=.18+luz*.92;
+      vec3 col=mix(hondo,sky(R,0.),fr); col+=luces(vP,N,V); vec3 blanco=(uHor*.75+vec3(.25))*(.35+luz*.8);
       // la corriente son papeles blancos recortados que viajan
       float h=(a*.62+b*.38)*5.2+abs(ac)*1.2; vec3 sp=vec3(-1.,0.,1.)*uSepara*.16; float fw=fwidth(h); float ed=smoothstep(.42,1.,abs(ac)+(b-.5)*.5)+uVel*.12;
-      vec3 l=smoothstep(vec3(.10+ed*.13+fw),vec3(.03),abs(fract(vec3(h)+sp)-.5)); col=mix(col,(uHor*.75+vec3(.25))*(.35+luz*.8),l*clamp(.16+ed*.75,0.,.85));
+      vec3 l=smoothstep(vec3(.10+ed*.13+fw),vec3(.03),abs(fract(vec3(h)+sp)-.5)); col=mix(col,blanco,l*clamp(.16+ed*.75,0.,.85)*(1.-vCae.x*.8));
+      // en la caída, tiras largas; al pie, espuma
+      float t1=vn(vec2(ac*9.+a*1.2,al*.5-uTime*uVel*1.5)),t2=vn(vec2(ac*21.,al*1.1-uTime*uVel*2.3)); float ti=t1*.62+t2*.38; col=mix(col,blanco*mix(.72,1.05,step(.55,ti)),vCae.x*smoothstep(.40,.47,ti)*.92);
+      float es=vn(vP.xz*2.6+vec2(uTime*.5,-uTime*.35))*.6+vn(vP.xz*6.1-uTime*.7)*.4; col=mix(col,blanco*1.03,smoothstep(.0,.07,vCae.y*1.15-es)*.94);
+      // y un borde blanco alrededor de cada piedra
+      for(int i=0;i<5;i++){ float d=length(vP.xz-uPie[i].xy)-uPie[i].z; float o=.07+.09*vn(vP.xz*4.+uTime*.6+float(i)); col=mix(col,blanco,smoothstep(.05,.02,abs(d-o))*.9*step(0.,uPie[i].z)); }
       col=bruma(col); if(uEyes>.001){ col=mix(col,vec3(.004,.006,.02)+vec3(.05,.45,.6)*l.y*.6*exp(-vR*.03),uEyes); }
       float A=smoothstep(1.,.90,abs(ac)+(b-.5)*.14); gl_FragColor=vec4(col,A*.96); }` });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = 'arroyo'; return mesh;
@@ -52,7 +67,7 @@ export function poolMesh(p: Pool, big: boolean): PoolView {
     void main(){ vec3 V=normalize(uCam-vP); vec2 q=vP.xz-uC; float r=length(q),an=atan(q.y,q.x); float bor=uR*(1.+.10*sin(an*2.+1.)+.07*sin(an*5.+2.4)+.03*sin(an*9.));
       float k=uBig>.5?0.:r/bor; if(k>1.) discard;
       vec2 g=gotas(vP.xz*(uBig>.5?.9:2.1),uDrops)*.55+pasos(vP.xz)*.5; g+=(vec2(vn(vP.xz*1.1+uTime*.16),vn(vP.xz*1.1-uTime*.13+9.))-.5)*(.05+uFluye*.10*(uBig>.5?1.:.6));
-      vec2 uv=vM.xy/vM.w; vec2 of=g*(uBig>.5?.05:.10)/(1.+vR*.05); float sp=uSepara*.012*(.2+vPeri);
+      vec2 uv=vM.xy/vM.w; vec2 of=g*(uBig>.5?.05:.10)/(1.+vR*.05); float sp=uSepara*(uBig>.5?.0035:.012)*(.2+vPeri);
       vec3 ref=vec3(texture2D(tMir,uv+of*(1.-sp*9.)+vec2(-sp,0.)).r,texture2D(tMir,uv+of).g,texture2D(tMir,uv+of*(1.+sp*9.)+vec2(sp,0.)).b);
       float fr=pow(1.-max(dot(vec3(0,1,0),V),0.),2.); vec3 col=ref*uBrillo*mix(.86,1.,fr); 
       float cr=dot(g,g); col+=uHor*smoothstep(.02,.35,cr)*.35;

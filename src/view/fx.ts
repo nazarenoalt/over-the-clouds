@@ -21,14 +21,23 @@ export function embers(n = 46) {
   const mesh = new THREE.Points(g, m); mesh.frustumCulled = false; mesh.renderOrder = 7; return { mesh, u };
 }
 /** humo / vapor: capas de papel que suben; `giro` lo enrosca como un hilo */
-export function smoke(w: number, h: number, giro: number, dens = 1) {
-  const g = new THREE.PlaneGeometry(1, h, 1, 14); g.translate(0, h / 2, 0); const u = { uA: { value: 1 }, uGiro: { value: giro }, uH: { value: h }, uDen: { value: dens } };
+/** `lejos`: el humo que se ve a la distancia, oscuro contra el cielo y con un resplandor de fuego al pie */
+export function smoke(w: number, h: number, giro: number, dens = 1, lejos = 0) {
+  const g = new THREE.PlaneGeometry(1, h, 1, 14); g.translate(0, h / 2, 0); const u = { uA: { value: 1 }, uGiro: { value: giro }, uH: { value: h }, uDen: { value: dens }, uLejos: { value: lejos } };
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U, ...u } as any, vertexShader: vert(BB(w.toFixed(3))),
-    fragmentShader: `uniform float uTime,uA,uGiro,uDen,uEyes,uFogD; uniform vec3 uHor,uFogC,uSunC; uniform float uSunI; varying vec2 vUv; varying float vR; ${NOISE} void main(){ float y=vUv.y; float x=(vUv.x-.5)*2.; float a=0.; float t=uTime; vec3 c=uHor*.85+vec3(.12)+uSunC*uSunI*.12;
+    fragmentShader: `uniform float uTime,uA,uGiro,uDen,uEyes,uFogD,uLejos; uniform vec3 uHor,uZen,uFogC,uSunC; uniform float uSunI; varying vec2 vUv; varying float vR; ${NOISE} void main(){ float y=vUv.y; float x=(vUv.x-.5)*2.; float a=0.; float t=uTime; vec3 c=uHor*.85+vec3(.12)+uSunC*uSunI*.12; if(uLejos>.5) c=mix(uZen*.34+vec3(.07,.06,.10),mix(uZen,uHor,.5)*.72+vec3(.05),smoothstep(.1,.9,y))+vec3(1.,.42,.12)*smoothstep(.30,.0,y)*.9;
       if(uGiro>.5){ for(int i=0;i<2;i++){ float ph=float(i)*3.14; float cx=sin(y*13.-t*1.9+ph)*(.10+.55*y); float d=abs(x-cx); a+=smoothstep(.10+.10*y,.02,d)*(.55+.45*cos(y*13.-t*1.9+ph)); } a*=smoothstep(0.,.08,y)*smoothstep(1.,.35,y); }
-      else { float sp=.16+y*.75; float cx=sin(y*3.1-t*.22)*.18*y+y*y*.25; float n=fbm3(vec2(x*1.6/(sp+.2),y*5.-t*.34)); float d=1.-abs(x-cx)/sp; float v=d*.75+n-.55; for(int i=0;i<3;i++){ float th=.16+float(i)*.12; float k=smoothstep(th,th+.02,v); a=mix(a,.28+.16*float(i),k); c*=1.+.05*k; } a*=smoothstep(0.,.04,y)*smoothstep(1.,.55,y); }
-      float f=exp(-pow(vR*uFogD,1.25)); gl_FragColor=vec4(mix(uFogC,c,f),a*uA*uDen*(1.-uEyes)); }` });
+      else { float sp=.16+y*(.75-.33*uLejos); float cx=sin(y*3.1-t*.22)*.18*y+y*y*.25+uLejos*(sin(y*11.-t*.35)*.13*smoothstep(0.,.3,y)+sin(y*5.-t*.2)*.10-.12*y); float n=fbm3(vec2(x*1.6/(sp+.2),y*(5.+uLejos*12.)-t*.34)); float d=1.-abs(x-cx)/sp; float v=d*(.75+uLejos*.35)+n-.55; for(int i=0;i<3;i++){ float th=.16+float(i)*.12; float k=smoothstep(th,th+.02,v); a=mix(a,.28+.16*float(i),k); c*=1.+.05*k; } a*=smoothstep(0.,.04,y)*smoothstep(1.,.55,y); a=min(a*(1.+uLejos*.9),.94); }
+      float f=max(exp(-pow(vR*uFogD,1.25)),uLejos*.8); gl_FragColor=vec4(mix(uFogC,c,f),a*uA*uDen*(1.-uEyes)); }` });
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.frustumCulled = false; return { mesh, u };
+}
+/** cortina de lluvia bajo una nube: hebras de papel que caen en un cilindro abierto */
+export function cortina(r: number, h: number) {
+  const g = new THREE.CylinderGeometry(r * 0.86, r, h, 40, 1, true); g.translate(0, h / 2, 0);
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U } as any, vertexShader: vert('vec3 wp=(modelMatrix*vec4(position,1.)).xyz; vP=wp; vWN=vec3(0,1,0); vAO=1.; vSeed=0.; vPeri=.5; vR=length(wp-uCam); wp=deforma(wp,vec3(0.)); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);'),
+    fragmentShader: `uniform float uTime,uEyes,uFogD; uniform vec3 uHor,uZen,uFogC; varying vec2 vUv; varying float vR; ${NOISE} void main(){ float a=0.; for(int i=0;i<2;i++){ float n=i==0?84.:131.; float q=vUv.x*n, id=floor(q)+float(i)*300., k=h11(id), y=fract(vUv.y*(1.5+k)+uTime*(.75+.35*k)+k*9.); a+=smoothstep(.5,.12,abs(fract(q)-.5))*smoothstep(0.,.05,y)*smoothstep(.62,.18,y)*step(.25,h11(id+7.))*(i==0?.75:.45); }
+      a+=.13; a*=smoothstep(1.,.93,vUv.y)*smoothstep(0.,.05,vUv.y)*smoothstep(1.5,7.,vR); vec3 c=mix(uHor,uZen,.35)*.95+vec3(.16,.18,.24); float f=exp(-pow(vR*uFogD,1.25)); gl_FragColor=vec4(mix(uFogC,c,max(f,.6)),min(a,.9)*(1.-uEyes)); }` });
+  const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.frustumCulled = false; return mesh;
 }
 export function waterfall(w: number, h: number, noche = 0) {
   const g = new THREE.PlaneGeometry(w, h, 6, 16), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = 0.5 - p.getY(i) / h; p.setZ(i, Math.sqrt(Math.max(v, 0)) * h * 0.12 + Math.cos(p.getX(i) / w * 3) * 0.2); } g.translate(0, h / 2, 0);

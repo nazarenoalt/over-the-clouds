@@ -3,7 +3,8 @@ import { clamp, lerp, noise, smooth } from '../core/math';
 import { Escultura, juntar, type Malla, type Opc, type P3 } from './forma';
 
 /** Personajes esculpidos: niño, adulto, zorro, botas y manos. Sin rasgos de ningún lugar: impermeable, capucha, botas de agua. */
-export const AMARILLO = 0xf6b81c, ROJO = 0xe23c28, PIEL = 0xcb9168, CUERO = 0x7a4a2e;
+/** el abrigo de quien creció es del color de la tormenta; el forro sigue siendo amarillo */
+export const AMARILLO = 0xf6b81c, ABRIGO = 0x46548f, ROJO = 0xe23c28, PIEL = 0xcb9168, CUERO = 0x7a4a2e;
 const PELO = 0x43302c, OJO = 0x1a1420, SEN = [-1, 1] as const, seno = Math.sin, PI = Math.PI;
 type E = Escultura;
 
@@ -42,16 +43,17 @@ export interface Medidas { k: number; hip: number; sh: number; hd: number; w: nu
 /** marco(j): dónde está cada hueso en la pose de esculpir (brazos abiertos) */
 export function mallaPersona(o: PersonOpts, m: Medidas, marco: (j: string) => THREE.Matrix4): Malla {
   return una(`persona${o.kid}${o.coat}${o.h}`, () => {
-    const { k, sh, hd, w, leg } = m, N = () => new Escultura(marco), tela = N(), piel = N(), mano = N(), det = N(), pelo = N(), pie = N(), suela = N(), cor = N(), cap = N(), c2 = new THREE.Color(o.coat).multiplyScalar(0.72).getHex(), H = (x: number, y: number, z: number): P3 => [x * hd, y * hd, z * hd];
+    const { k, sh, hd, w, leg } = m, N = () => new Escultura(marco), tela = N(), piel = N(), mano = N(), det = N(), pelo = N(), pie = N(), suela = N(), cor = N(), cap = N(), c2 = new THREE.Color(o.coat).multiplyScalar(0.72).getHex(), H = (x: number, y: number, z: number): P3 => [x * hd, y * hd, z * hd], g = o.kid, V = (a: number, b: number) => g ? a : b;
     // el impermeable: campana con pliegues que caen
-    const caer = (x: number, y: number, z: number) => { const a = Math.atan2(x, -z), q = smooth(0.16, -0.24, y / k); return k * (0.0105 * seno(a * 7 + seno(y / k * 5) * 0.8) * q + 0.004 * seno(a * 15 + 2 + y / k * 7) * q); };
+    const caer = (x: number, y: number, z: number) => { const a = Math.atan2(x, -z), q = smooth(0.16, -0.24, y / k); return k * V(1, 0.42) * (0.0105 * seno(a * 7 + seno(y / k * 5) * 0.8) * q + 0.004 * seno(a * 15 + 2 + y / k * 7) * q); };
     tela.parte({ j: 'chest', c: o.coat, kj: 0.055 * k, rug: caer })
       .cono([0, sh - 0.02 * k, 0.004 * k], [0, 0.17 * k, 0], 0.062 * w, 0.112 * w, { s: [1, 0.82] }).cono([-0.082 * w, sh - 0.052 * k, 0], [0.082 * w, sh - 0.052 * k, 0], 0.05 * k, 0.05 * k).cono([0, 0.19 * k, 0], [0, -0.02 * k, 0], 0.114 * w, 0.134 * w, { s: [1, 0.84] })
-      .cono([0, 0.05 * k, 0], [0, -0.15 * k, 0], 0.136 * w, 0.186 * w, { j: 'hips', s: [1, 0.88] });
-    for (const [n, s] of [['L', -1], ['R', 1]] as const) tela.ovalo([s * 0.035 * w, -0.1 * k, -0.02 * k], [0.095 * w, 0.075 * k, 0.12 * w], { j: 'leg' + n, k: 0.09 * k });
-    tela.caja([0, -0.46 * k, 0], [0.5 * k, 0.27 * k, 0.5 * k], 0.002, { j: 'hips', resta: true, k: 0.008 * k }).cono([0, -0.3 * k, 0], [0, -0.06 * k, 0], 0.182 * w, 0.1 * w, { j: 'hips', resta: true, k: 0.01 * k, s: [1, 0.88] });
+      .cono([0, 0.05 * k, 0], [0, V(-0.15, -0.115) * k, 0], V(0.136, 0.13) * w, V(0.186, 0.138) * w, { j: 'hips', s: [1, 0.88] });
+    if (!g) tela.cono([-0.098 * w, sh - 0.064 * k, 0.004 * k], [0.098 * w, sh - 0.064 * k, 0.004 * k], 0.056 * k, 0.056 * k).ovalo([0, 0.2 * k, 0.012 * k], [0.132 * w, 0.1 * k, 0.096 * w]);
+    for (const [n, s] of [['L', -1], ['R', 1]] as const) tela.ovalo([s * 0.035 * w, V(-0.1, -0.075) * k, -0.02 * k], [V(0.095, 0.066) * w, V(0.075, 0.06) * k, V(0.12, 0.082) * w], { j: 'leg' + n, k: V(0.09, 0.05) * k });
+    tela.caja([0, V(-0.46, -0.417) * k, 0], [0.5 * k, 0.27 * k, 0.5 * k], 0.002, { j: 'hips', resta: true, k: 0.008 * k }).cono([0, -0.3 * k, 0], [0, V(-0.06, -0.03) * k, 0], V(0.182, 0.142) * w, 0.1 * w, { j: 'hips', resta: true, k: 0.01 * k, s: [1, 0.88] });
     // tapeta y bolsillos
-    tela.parte({ j: 'chest', c: o.coat, k: 0.012 * k, kj: 0.02 * k, papel: 0.8 }).cadena([[0, 0.27 * k, -0.083 * w], [0, 0.1 * k, -0.106 * w], [0, -0.05 * k, -0.119 * w], [0, -0.2 * k, -0.15 * w]], [0.015 * k, 0.016 * k, 0.017 * k, 0.018 * k], { s: [1.5, 0.55] });
+    tela.parte({ j: 'chest', c: o.coat, k: 0.012 * k, kj: 0.02 * k, papel: 0.8 }).cadena([[0, 0.27 * k, -0.083 * w], [0, 0.1 * k, -0.106 * w], [0, -0.05 * k, -0.119 * w], [0, V(-0.2, -0.15) * k, V(-0.15, -0.121) * w]], [0.015 * k, 0.016 * k, 0.017 * k, 0.018 * k], { s: [1.5, 0.55] });
     for (const s of SEN) tela.parte({ j: 'hips', c: c2, k: 0.006 * k, kj: 0.005 * k, papel: 0.8 }).caja([s * 0.095 * w, -0.012 * k, -0.118 * w], [0.036 * k, 0.012 * k, 0.012 * k], 0.006 * k, { rot: [0.18, s * -0.55, 0] });
     for (let i = 0; i < 3; i++) det.parte({ j: 'chest', c: 0x4a3524, papel: 0.1 }).ovalo([0.001, (0.225 - i * 0.115) * k, -(0.1 + i * 0.0165) * w - 0.004 * k], [0.0135 * k, 0.0135 * k, 0.007 * k]);
     // mangas
@@ -59,23 +61,29 @@ export function mallaPersona(o: PersonOpts, m: Medidas, marco: (j: string) => TH
       tela.parte({ j: 'fore' + n, c: o.coat, k: 0.03 * k, kj: 0.03 * k, rug: (x, y, z) => k * 0.0052 * seno(y / k * 118 + seno(Math.atan2(x, z) * 2) * 1.3) * (smooth(-0.075, -0.02, y / k) * smooth(0.085, 0.02, y / k) + 0.55 * smooth(-0.07, -0.115, y / k)) })
         .cono([-s * 0.008 * k, 0, 0], [0, -0.17 * k, 0], 0.054 * w, 0.046 * w, { j: 'arm' + n }).cono([0, 0, 0], [0, -0.13 * k, 0], 0.047 * w, 0.057 * w)
         .caja([0, -0.255 * k, 0], [0.12 * k, 0.12 * k, 0.12 * k], 0.002, { resta: true, k: 0.004 * k }).cono([0, -0.2 * k, 0], [0, -0.08 * k, 0], 0.056 * w, 0.032 * w, { resta: true, k: 0.006 * k });
-      tela.parte({ j: 'fore' + n, c: c2, k: 0.004 * k, kj: 0.004 * k, papel: 0.6 }).aro(14, a => [Math.cos(a) * 0.0545 * w, -0.131 * k, seno(a) * 0.0545 * w], 0.0085 * k);
+      tela.parte({ j: 'fore' + n, c: V(c2, AMARILLO), k: 0.004 * k, kj: 0.004 * k, papel: 0.6 }).aro(14, a => [Math.cos(a) * 0.0545 * w, -0.131 * k, seno(a) * 0.0545 * w], V(0.0085, 0.0125) * k);
       // manos chicas, el pulgar hacia adelante
       mano.parte({ j: 'fore' + n, c: PIEL, papel: 0.12, kj: 0.016 * k }).cono([0, -0.1 * k, 0], [0, -0.15 * k, 0], 0.019 * k, 0.018 * k).ovalo([0, -0.163 * k, 0], [0.0165 * k, 0.03 * k, 0.026 * k]);
       for (let i = 0; i < 4; i++) { const z = (i - 1.5) * 0.0125 * k, l = [0.046, 0.05, 0.047, 0.038][i] * k; mano.parte({ j: 'fore' + n, c: PIEL, papel: 0.12, k: 0.005 * k, kj: 0.006 * k }).cadena([[0, -0.182 * k, z], [-s * 0.004 * k, -0.182 * k - l * 0.5, z * 1.1], [-s * 0.013 * k, -0.182 * k - l * 0.92, z * 1.05]], [0.0088 * k, 0.0082 * k, 0.0068 * k]); }
       mano.parte({ j: 'fore' + n, c: PIEL, papel: 0.12, k: 0.008 * k, kj: 0.008 * k }).cadena([[0, -0.15 * k, -0.018 * k], [-s * 0.006 * k, -0.176 * k, -0.037 * k], [-s * 0.01 * k, -0.2 * k, -0.041 * k]], [0.0115 * k, 0.0098 * k, 0.0078 * k]);
       if (s < 0) det.parte({ j: 'fore' + n, c: o.kid ? ROJO : 0x9e4336, papel: 0.1, kj: 0.002 * k }).aro(14, a => [Math.cos(a) * 0.0205 * k, -0.1395 * k, seno(a) * 0.022 * k], 0.0036 * k);
       // piernas y botas
-      pie.parte({ j: 'leg' + n, c: o.leg, papel: 0.7, kj: 0.03 * k, rug: (x, y, z) => k * 0.003 * seno(y / k * 90 + Math.atan2(x, z) * 2) }).cono([0, 0.01 * k, 0], [0, -leg + 0.02 * k, 0], 0.057 * w, 0.045 * w).cono([0, 0, 0], [0, -leg * 0.62, 0], 0.045 * w, 0.03 * w, { j: 'shin' + n });
+      pie.parte({ j: 'leg' + n, c: o.leg, papel: 0.7, kj: 0.03 * k, rug: (x, y, z) => k * 0.003 * seno(y / k * 90 + Math.atan2(x, z) * 2) }).cono([0, 0.01 * k, 0], [0, -leg + 0.02 * k, 0], V(0.057, 0.068) * w, V(0.045, 0.058) * w).cono([0, 0, 0], [0, -leg * 0.62, 0], V(0.045, 0.057) * w, V(0.03, 0.05) * w, { j: 'shin' + n });
       const bs = (o.kid ? 0.76 : 0.86) * (o.kid ? k : k / 1.4 * 1.15), y0 = -leg - 0.02 * k; bota(pie, suela, cor, (x, y, z) => [x * bs, y * bs + y0, z * bs], bs, o.boot, o.kid ? 0xffcf4a : 0x5a3420, o.kid ? 0xefe4c8 : 0x2e211e, !o.kid, 'shin' + n);
     }
     // la capucha, con su punta y su borde grueso
-    cap.parte({ j: 'neck', c: o.coat, k: 0.035 * k, kj: 0.3 * hd, papel: 0.9, rug: (x, y, z) => { const q = Math.hypot(x, z) / hd; return (hd * 0.03 * seno(Math.atan2(x, z) * 7 + y / hd * 1.5) * smooth(0.7, -0.2, y / hd) + hd * 0.016 * seno(y / hd * 7 + x / hd * 2) * smooth(0.1, 0.9, z / hd)) * smooth(0.35, 0.85, q); } })
+    if (g) cap.parte({ j: 'neck', c: o.coat, k: 0.035 * k, kj: 0.3 * hd, papel: 0.9, rug: (x, y, z) => { const q = Math.hypot(x, z) / hd; return (hd * 0.03 * seno(Math.atan2(x, z) * 7 + y / hd * 1.5) * smooth(0.7, -0.2, y / hd) + hd * 0.016 * seno(y / hd * 7 + x / hd * 2) * smooth(0.1, 0.9, z / hd)) * smooth(0.35, 0.85, q); } })
       .ovalo(H(0, 1.03, 0.14), H(1.17, 1.24, 1.18)).cadena([H(0, 1.75, 0.5), H(0, 2.2, 0.98), H(0, 2.22, 1.42)], [hd * 0.62, hd * 0.27, hd * 0.08]).cono(H(0, -0.2, 0.02), H(0, 0.4, 0.05), 0.076 * k, 0.086 * k).ovalo([0, -0.062 * k, 0.002 * k], [0.142 * w, 0.058 * k, 0.108 * w], { k: 0.075 * k }).ovalo(H(0, 0.95, -0.66), H(0.93, 1.06, 1.3), { resta: true, k: 0.05 * hd }).ovalo(H(0, 1, -0.02), H(0.98, 1.1, 0.98), { resta: true, k: 0.05 * hd });
-    cap.parte({ j: 'neck', c: o.coat, k: 0.05 * hd, kj: 0.03 * hd, papel: 0.4 }).aro(26, a => { const s = seno(a); return H(Math.cos(a) * (0.955 - 0.1 * Math.max(0, -s) ** 2), 0.95 + s * 1.09, -0.62 + 0.2 * Math.max(0, -s) ** 1.5 + 0.06 * Math.max(0, s)); }, 0.085 * hd);
+    if (g) cap.parte({ j: 'neck', c: o.coat, k: 0.05 * hd, kj: 0.03 * hd, papel: 0.4 }).aro(26, a => { const s = seno(a); return H(Math.cos(a) * (0.955 - 0.1 * Math.max(0, -s) ** 2), 0.95 + s * 1.09, -0.62 + 0.2 * Math.max(0, -s) ** 1.5 + 0.06 * Math.max(0, s)); }, 0.085 * hd);
+    else { // ya no la necesita puesta: cae sobre la espalda y muestra el forro amarillo
+      const at = (a: number) => Math.max(0, seno(a)), del = (a: number) => Math.max(0, -seno(a)) ** 2;
+      cap.parte({ j: 'chest', c: o.coat, k: 0.03 * k, kj: 0.035 * k, papel: 0.9, rug: (x, y, z) => k * 0.0035 * seno(Math.atan2(x, z) * 9 + y / k * 20) }).aro(22, a => [Math.cos(a) * (0.083 + 0.014 * at(a)) * w, sh + (-0.02 + 0.03 * at(a) - 0.05 * del(a)) * k, 0.01 * k + seno(a) * (0.078 + 0.03 * at(a)) * w], 0.024 * k).ovalo([0, sh - 0.042 * k, 0.094 * k], [0.092 * w, 0.07 * k, 0.046 * k]);
+      cap.parte({ j: 'chest', c: AMARILLO, k: 0.006 * k, kj: 0.03 * k, papel: 0.7 }).aro(22, a => [Math.cos(a) * (0.066 + 0.012 * at(a)) * w, sh + (0.001 + 0.034 * at(a) - 0.052 * del(a)) * k, 0.008 * k + seno(a) * (0.067 + 0.028 * at(a)) * w], 0.0185 * k);
+    }
     // la cara: poca cosa, tranquila
-    const g = o.kid, oy = g ? 0.98 : 1.0, oe = g ? 1 : 0.76, ox = g ? 0.315 : 0.29;
-    piel.parte({ j: 'neck', c: PIEL, papel: 0.08, kj: 0.28 * hd }).ovalo(H(0, 0.99, 0.0), H(0.82, 0.95, 0.85)).ovalo(H(0, g ? 0.6 : 0.5, -0.24), H(g ? 0.62 : 0.55, g ? 0.49 : 0.5, 0.58)).cono(H(0, -0.3, 0.05), H(0, 0.4, 0), 0.4 * hd, 0.4 * hd);
+    const oy = g ? 0.98 : 1.0, oe = g ? 1 : 0.76, ox = g ? 0.315 : 0.29;
+    piel.parte({ j: 'neck', c: PIEL, papel: 0.08, kj: 0.28 * hd }).ovalo(H(0, 0.99, 0.0), H(0.82, 0.95, 0.85)).ovalo(H(0, g ? 0.6 : 0.5, -0.24), H(g ? 0.62 : 0.55, g ? 0.49 : 0.5, 0.58)).cono(H(0, -0.3, 0.05), H(0, 0.4, 0), V(0.4, 0.45) * hd, V(0.4, 0.43) * hd);
+    if (!g) for (const s of SEN) piel.ovalo(H(s * 0.85, 0.9, 0.06), H(0.1, 0.23, 0.15), { k: 0.05 * hd, rot: [0.15, s * 0.3, 0] });
     for (const s of SEN) piel.ovalo(H(s * 0.4, g ? 0.64 : 0.68, -0.5), H(0.28, g ? 0.25 : 0.2, g ? 0.26 : 0.22), { k: 0.22 * hd }).ovalo(H(s * 0.46, 0.63, -0.72), H(0.22, 0.15, 0.2), { pinta: true, c: g ? 0xdb7f60 : 0xc88560, borde: 0.3 * hd });
     if (!g) piel.cono(H(0, 0.98, -0.8), H(0, 0.76, -0.88), 0.055 * hd, 0.085 * hd, { k: 0.1 * hd }).ovalo(H(0, 0.12, -0.6), H(0.6, 0.5, 0.5), { pinta: true, c: 0xa9765a, borde: 0.4 * hd }); // un poco de sombra en el mentón
     else piel.ovalo(H(0, 0.8, -0.85), H(0.1, 0.085, 0.115), { k: 0.1 * hd });
@@ -86,8 +94,15 @@ export function mallaPersona(o: PersonOpts, m: Medidas, marco: (j: string) => TH
       const ce = g ? 0 : -0.045; det.parte({ j: 'neck', c: PELO, papel: 0, kj: 0.02 * hd }).cadena([en(s * 0.17, oy + 0.255 + ce, 0), en(s * 0.31, oy + 0.292 + ce, 0), en(s * 0.46, oy + 0.215 + ce, 0)], g ? [0.022 * hd, 0.03 * hd, 0.014 * hd] : [0.03 * hd, 0.036 * hd, 0.016 * hd]);
     });
     const by = g ? 0.447 : 0.41; det.parte({ j: 'neck', c: 0x8c4537, papel: 0, kj: 0.02 * hd }).cadena([en(-0.18, by + 0.053, 0), en(-0.07, by, 0), en(0.07, by, 0), en(0.18, by + 0.053, 0)], rad);
+    if (!g) { // el pelo suelto, corrido por el viento, con una mecha clara
+      const hebra = (x: number, y: number, z: number) => hd * 0.022 * seno(Math.atan2(x, z) * 15 + y / hd * 2.6 + seno(y / hd * 3)) * smooth(0.25, 0.7, Math.hypot(x, z) / hd);
+      pelo.parte({ j: 'neck', c: PELO, papel: 0.7, kj: 0.16 * hd, rug: hebra }).ovalo(H(0, 1.22, 0.1), H(0.94, 0.9, 1)).ovalo(H(0, 0.72, 0.42), H(0.8, 0.86, 0.62)).ovalo(H(0, 0.6, -0.74), H(0.92, 0.86, 0.86), { resta: true, k: 0.1 * hd }).ovalo(H(0, 0.35, 0.1), H(1.2, 0.42, 0.3), { resta: true, k: 0.12 * hd });
+      for (const s of SEN) pelo.cadena([H(s * 0.62, 1.7, -0.3), H(s * 0.88, 1.28, -0.24), H(s * 0.9, 0.98, -0.1)], [0.2 * hd, 0.16 * hd, 0.05 * hd], { k: 0.12 * hd });
+      for (let i = -3; i <= 3; i++) { const q = Math.abs(i + 0.6); pelo.parte({ j: 'neck', c: i === 2 ? 0xa89a94 : PELO, papel: 0.5, k: 0.05 * hd, kj: 0.05 * hd }).cadena([H(0.2 + i * 0.13, 2.02, -0.1), H(0.12 + i * 0.22, 1.84, -0.56 + q * 0.03), H(-0.04 + i * 0.28, 1.5 - (i & 1) * 0.07 - q * 0.05, -0.8 + q * 0.075)], [0.2 * hd, 0.17 * hd, 0.04 * hd], { s: [1, 0.6] }); }
+    } else {
     pelo.parte({ j: 'neck', c: PELO, papel: 0.6, kj: 0.1 * hd }).ovalo(H(0, 1.12, 0.07), H(0.88, 0.9, 0.9)).ovalo(H(0, 0.7, -0.8), H(0.86, 0.78, 0.78), { resta: true, k: 0.06 * hd });
     for (let i = -3; i <= 3; i++) { const q = Math.abs(i); pelo.parte({ j: 'neck', c: PELO, papel: 0.5, k: 0.05 * hd, kj: 0.05 * hd }).cadena([H(i * 0.15 + 0.04, 1.8, -0.36), H(i * 0.2, 1.58, -0.7 + q * 0.03), H(i * 0.235 + 0.06, 1.3 - (i & 1) * 0.05 - q * 0.06, -0.8 + q * 0.055)], [0.16 * hd, 0.135 * hd, 0.035 * hd], { s: [1, 0.55] }); }
+    }
     const f = o.kid ? 1 : 1.3; return juntar([tela.malla(0.0128 * f, { ao: 0.06 * k, kw: 0.03 * k }), piel.malla(0.0088 * f, { ao: 0.03 * k }), mano.malla(0.0054 * f, { ao: 0.014 * k }), det.malla(0.003 * f, { ao: 0.004, sombra: 0.1, nitido: true }), pelo.malla(0.0082 * f, { ao: 0.03 * k }), pie.malla(0.0115 * f, { ao: 0.04 * k, kw: 0.02 * k }), suela.malla(0.0085 * f, { ao: 0.02 * k }), cap.malla(0.0088 * f * (hd / k / 0.115 * 0.6 + 0.4), { ao: 0.045 * k }), ...(o.kid ? [] : [cor.malla(0.0045, { ao: 0.006, sombra: 0.3 })])]);
   });
 }
@@ -153,7 +168,7 @@ export function mallaMano(coat: number, modo: 'carrete' | 'abierta', kid: boolea
     // la manga del impermeable
     const m0 = 0.05, abre = 0.0385; ma.parte({ c: coat, kj: 0.02, rug: (x, y, z) => { const a = Math.atan2(x, y); return 0.0032 * seno((z - m0) * 78 + 1.5 * seno(a + 0.7) + 0.9 * seno(a * 2 + 2)) * smooth(m0 + 0.004, m0 + 0.05, z) + 0.0016 * seno(a * 4 + z * 20); } })
       .cono([0, 0, m0 - 0.01], [0, -0.004, 0.2], abre, 0.055, { s: [1.1, 0.95] }).cono([0, -0.004, 0.2], [0, -0.01, 0.46], 0.055, 0.075, { s: [1.08, 1] }).caja([0, 0, m0 - 0.1], [0.2, 0.2, 0.1], 0.001, { resta: true, k: 0.003 }).cono([0, 0, m0 - 0.05], [0, -0.001, m0 + 0.06], 0.0355, 0.027, { resta: true, k: 0.004, s: [1.1, 0.95] });
-    ma.parte({ c: c2, k: 0.004, kj: 0.003, papel: 0.7 }).aro(26, a => [Math.cos(a) * abre * 1.085, seno(a) * abre * 0.935, m0 + 0.0015], 0.0058);
+    ma.parte({ c: kid ? c2 : AMARILLO, k: 0.004, kj: 0.003, papel: 0.7 }).aro(26, a => [Math.cos(a) * abre * (kid ? 1.085 : 1.1), seno(a) * abre * (kid ? 0.935 : 0.95), m0 + (kid ? 0.0015 : 0.004)], kid ? 0.0058 : 0.0088);
     // una pulsera de hilo rojo: la misma, siempre
     const z = 0.0355, rj = kid ? ROJO : 0xa04a3a, w = kid ? 1 : 1.08; hi.parte({ c: rj, papel: 0, kj: 0.001 }).aro(30, a => [Math.cos(a) * 0.0226 * w, -0.0012 + seno(a) * 0.0176 * w, z + 0.0012 * seno(a * 2)], 0.0019); hi.parte({ c: rj, papel: 0, kj: 0.001 }).aro(30, a => [Math.cos(a) * 0.0225 * w, -0.0012 + seno(a) * 0.0175 * w, z + 0.0034 - 0.0012 * seno(a * 2)], 0.0017);
     hi.parte({ c: rj, papel: 0, kj: 0.002 }).ovalo([-0.006, 0.0175 * w, z + 0.0015], [0.0036, 0.003, 0.0034]).cadena([[-0.006, 0.0178 * w, z + 0.001], [-0.0115, 0.0186 * w, z - 0.006], [-0.0135, 0.0165 * w, z - 0.0125]], [0.0015, 0.0014, 0.001]).cadena([[-0.006, 0.0178 * w, z + 0.001], [-0.002, 0.0188 * w, z - 0.007], [0.0005, 0.0172 * w, z - 0.012]], [0.0015, 0.0014, 0.001]);

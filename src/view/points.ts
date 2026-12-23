@@ -7,7 +7,7 @@ import { GRANDE } from '../sim/scenes';
 
 export const PUNTOS = 12000;
 /** el cuerpo que las luces envuelven: casi negro, con el borde y las hojas de papel encendidas */
-const cuerpoLuz = () => new THREE.ShaderMaterial({ transparent: true, vertexColors: true, uniforms: { uCam: U.uCam, uTime: U.uTime, uA: { value: 0 }, uFondo: { value: new THREE.Color(0x05060f) }, uHojas: { value: 9 }, uTodo: { value: 1 } },
+const cuerpoLuz = () => new THREE.ShaderMaterial({ transparent: true, vertexColors: true, uniforms: { uCam: U.uCam, uTime: U.uTime, uA: { value: 0 }, uFondo: { value: new THREE.Color(0x05060f) }, uHojas: { value: 9 }, uTodo: { value: 1 }, uCalor: { value: 0 } },
   vertexShader: `#include <common>
 #include <skinning_pars_vertex>
 varying vec3 vN,vW,vL,vC; void main(){
@@ -18,7 +18,7 @@ varying vec3 vN,vW,vL,vC; void main(){
 vC=color; vL=position; transformed-=normal*.009;
 #include <skinning_vertex>
 vec4 w=modelMatrix*vec4(transformed,1.); vW=w.xyz; vN=mat3(modelMatrix)*objectNormal; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `uniform vec3 uCam,uFondo; uniform float uA,uHojas,uTime,uTodo; varying vec3 vN,vW,vL,vC; void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float f=1.-abs(dot(N,V)),h=clamp(.5+(vC.r-vC.b)*.9,0.,1.); vec3 c=mix(vec3(.16,.36,1.),vec3(1.,.46,.10),smoothstep(.25,.75,h));
+  fragmentShader: `uniform vec3 uCam,uFondo; uniform float uA,uHojas,uTime,uTodo,uCalor; varying vec3 vN,vW,vL,vC; void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW); float f=1.-abs(dot(N,V)),h=clamp(.5+(vC.r-vC.b)*.9,0.,1.); h=mix(h,1.,uCalor*smoothstep(.55,.95,vL.y)); vec3 c=mix(vec3(.16,.36,1.),vec3(1.,.46,.10),smoothstep(.25,.75,h));
 float y=vL.y*uHojas+.25*sin(vL.x*9.+uTime*.5)+.2*sin(vL.z*11.-uTime*.4)-uTime*.12, aw=fwidth(y), q=fract(y), l=smoothstep(max(.10,aw*1.5),0.,q)*(1.-smoothstep(.3,.8,aw));
 gl_FragColor=vec4(uFondo+c*uTodo*(pow(f,3.)*1.15+l*(.16+.5*f)+.035),uA); }` });
 type Fn = (i: number, out: Float32Array, o: number) => void;
@@ -53,7 +53,7 @@ export class Figuras {
     }
     R.root.visible = true; for (const m of R.meshes) m.layers.set(layer);
   }
-  ojo2 = new THREE.Vector3(); private u2(R: Rig) { return (R.mat as THREE.ShaderMaterial).uniforms; }
+  ojo2 = new THREE.Vector3(); private v1 = new THREE.Vector3(); private u2(R: Rig) { return (R.mat as THREE.ShaderMaterial).uniforms; }
   update(dt: number, g: Game, amount: number, px: number) {
     const f = g.flags, p = g.p; this.t += dt; const t = this.t;
     let want = ''; const id = g.scene.id;
@@ -67,16 +67,20 @@ export class Figuras {
     const s = this.shape;
     if (s === 'cometa') { const R = this.kt.root, z = Math.min(-26, p.z - 21) - Math.min(t, 12) * 0.4; R.scale.setScalar(5.6); R.position.set(Math.sin(t * 0.4) * 5, 9 + Math.sin(t * 0.7) * 1.4, z); R.rotation.set(0.25, Math.sin(t * 0.4 + 1) * 0.4, Math.cos(t * 0.4) * 0.35); this.body(this.kt, this.S.kite, 0, 9500, T, H, Q); tam = 2.2;
       for (let i = 9500; i < N; i++) { const u = (i - 9500) / 2500, w = u * 14; T[i * 3] = R.position.x + Math.sin(u * 9 - t * 2.2) * (0.4 + u * 2.4) - R.rotation.z * 3 * (1 - u); T[i * 3 + 1] = R.position.y - 4.2 - w * 0.42 + (r[i] - 0.5) * 0.35; T[i * 3 + 2] = z + u * 5 + (r[i] - 0.5) * 0.35; H[i] = 0.95; } this.center.copy(R.position); }
-    else if (s === 'niño') { const R = this.kid.root, z = p.z - 15 - Math.sin(t * 0.5) * 2; R.scale.setScalar(4.6); R.position.set(-3.5 + Math.sin(t * 0.35) * 2.5, 0.1, z); R.rotation.y = -0.45 + Math.sin(t * 0.35 + 1.6) * 0.3; posePerson(this.kid, t % 9 > 7.2 ? 'salta' : 'corre', t); this.body(this.kid, this.S.kid, 0, N, T, H, Q); tam = 2; k = 9; damp = 5; this.center.copy(R.position).setY(3); }
+    else if (s === 'niño') { // corre de costado, con la cometa remontada atrás: se lee de lejos
+      const R = this.kid.root, K = this.kt.root, j = this.kid.j, x = lerp(-9, 4.5, smooth(0, 11, t)) + Math.sin(t * 0.3) * 1.4, z = p.z - 16; R.scale.setScalar(4.4); R.position.set(x, 0.1, z); R.rotation.y = lerp(-1.42, -1.05, smooth(5, 12, t)) + Math.sin(t * 0.35) * 0.12; posePerson(this.kid, 'corre', t * 0.8); j.armR.rotation.set(-2.5 + Math.sin(t * 1.3) * 0.12, 0, 0.2); j.foreR.rotation.set(0.15, 0, 0); this.body(this.kid, this.S.kid, 0, 8000, T, H, Q);
+      const h = this.v1.set(0, -0.16 * (R.userData.k as number), 0).applyMatrix4(j.foreR.matrixWorld), kx = h.x - 6.2 + Math.sin(t * 0.7) * 0.7, ky = h.y + 3.1 + Math.sin(t * 0.9 + 1) * 0.6, kz = h.z + 0.6; K.scale.setScalar(2.5); K.position.set(kx, ky, kz); K.rotation.set(0.15, 0.35, 0.62 + Math.sin(t * 0.8) * 0.12); this.body(this.kt, this.S.kite, 8000, 10300, T, H, Q);
+      for (let i = 10300; i < N; i++) { const u = (i - 10300) / (N - 10300); if (u < 0.45) { const v = u / 0.45, q = Math.sin(v * Math.PI) * 0.7; T[i * 3] = lerp(h.x, kx, v); T[i * 3 + 1] = lerp(h.y, ky, v) - q; T[i * 3 + 2] = lerp(h.z, kz, v); H[i] = 0.8; } else { const v = (u - 0.45) / 0.55; T[i * 3] = kx - 1.1 - v * 4.6; T[i * 3 + 1] = ky - 1.6 - v * 0.7 + Math.sin(v * 9 - t * 4) * (0.2 + v * 0.55); T[i * 3 + 2] = kz + (r[i] - 0.5) * 0.2; H[i] = 0.95; } Q[i] = 1.1; }
+      tam = 1.9; k = 9; damp = 5; this.center.copy(R.position).setY(3); }
     else if (s === 'zorro') { const R = this.fx.root; R.scale.setScalar(5.2); const x = lerp(-9, 3.5, smooth(0, 9, t)) + Math.sin(t * 0.3) * 1.5, z = Math.min(-58, p.z - 20); R.position.set(x, 0.05, z); R.rotation.y = lerp(-1.35, -0.35, smooth(3, 10, t)); poseFox(this.fx, 'camina', t, 2.6); this.body(this.fx, this.S.fox, 0, N, T, H, Q); tam = 2; k = 9; damp = 5; this.center.copy(R.position).setY(3); }
     else if (s === 'gigante') { const R = this.fx.root; R.scale.setScalar(66); R.position.set(-90 + ((t * 2.6) % 210), p.y - 12, p.z - 165); R.rotation.y = -1.45; poseFox(this.fx, 'camina', t * 0.32, 2.6); this.body(this.fx, this.S.fox, 0, N, T, H, Q); tam = 24; cu2 = 0.55; k = 4; damp = 3.4; curl = 2.2; a *= 0.85 * (1 - g.p.shelter); this.center.set(R.position.x, p.y + 22, R.position.z); }
     else if (s === 'grande') {
-      const R = this.adult.root, up = f.levanta ?? 0, nb = f.nube ?? 0; R.scale.setScalar(5.4); R.position.set(GRANDE.x, 0, GRANDE.z); R.rotation.y = Math.PI; posePerson(this.adult, 'sentado', t, { bow: 1 - up }); const A = 8600; this.body(this.adult, this.S.adult, 0, A, T, H, Q, 1); for (let i = 0; i < A; i++) H[i] = lerp(H[i] * 0.55, H[i], up);
+      const R = this.adult.root, up = f.levanta ?? 0, nb = f.nube ?? 0; R.scale.setScalar(5.4); R.position.set(GRANDE.x, 0, GRANDE.z); R.rotation.y = Math.PI - 0.66; posePerson(this.adult, 'sentado', t, { bow: 1 - up }); this.adult.j.chest.rotation.y = 0.16 * up; this.adult.j.neck.rotation.y = 0.46 * up; this.adult.j.neck.rotation.x -= 0.62 * smooth(0.62, 1, up); /* primero mira arriba; después, a quien lo tocó */ const A = 8600; this.body(this.adult, this.S.adult, 0, A, T, H, Q, 1); for (let i = 0; i < A; i++) { const d = Math.hypot(T[i * 3] - GRANDE.x, T[i * 3 + 1] - 3.6, T[i * 3 + 2] - GRANDE.z); H[i] = lerp(H[i] * 0.55, Math.max(H[i], 1 - 0.75 * smooth(1.6, 4.4, d)), up); } this.u2(this.adult).uCalor.value = up;
       const cy = lerp(9.6, 21, nb), W = lerp(4.6, 62, nb), C = 10700; for (let i = A; i < C; i++) { const u = r[i] * 6.283 * 7, q = Math.sqrt(((i * 0.618) % 1)), lob = 1 + 0.22 * Math.sin(u * 5 / 7 + 1); const x = Math.cos(u) * q * W * lob, z = Math.sin(u) * q * W * 0.75, top = Math.sqrt(Math.max(0, 1 - q * q)) * lerp(1.7, 5, nb) * (1 + 0.4 * noise(x * 0.5, z * 0.5 + t * 0.2)); T[i * 3] = GRANDE.x + x; T[i * 3 + 1] = cy + ((i & 3) ? top : -0.25 * top); T[i * 3 + 2] = GRANDE.z + 0.6 + z; H[i] = 0.12; }
       for (let i = C; i < N; i++) { const q = Math.sqrt((i * 0.618) % 1), an = r[i] * 6.283 * 5, y = cy - ((t * 5.5 + r[i] * 97) % cy); T[i * 3] = GRANDE.x + Math.cos(an) * q * W * 0.86; T[i * 3 + 1] = y; T[i * 3 + 2] = GRANDE.z + 0.6 + Math.sin(an) * q * W * 0.62; H[i] = 0.05; if (this.pos[i * 3 + 1] < 0.3 && y > cy - 1.5) { this.pos[i * 3] = T[i * 3]; this.pos[i * 3 + 1] = cy; this.pos[i * 3 + 2] = T[i * 3 + 2]; this.vel[i * 3 + 1] = 0; } }
       tam = 2.1; k = 10; damp = 5.5; curl = 0.12; this.center.set(GRANDE.x, 4, GRANDE.z);
-      // en el agua, la misma postura, pero es un niño
-      const K = this.kid.root; K.scale.setScalar(6.2); K.position.set(GRANDE.x, 0, GRANDE.z + 0.4); K.rotation.y = Math.PI; posePerson(this.kid, 'sentado', t, { bow: (1 - up) * 0.92 }); this.body(this.kid, this.S.kid, 0, 5000, this.mPos, this.mHue, this.mBri, 2); this.uM.uA.value = this.alpha * amount * 1.35; this.uM.uTam.value = 2.1;
+      // en el agua no está esa figura: hay un niño de pie que saluda
+      const K = this.kid.root; K.scale.setScalar(5.2); K.position.set(GRANDE.x, 0, GRANDE.z + 0.8); K.rotation.y = Math.PI - 0.12; posePerson(this.kid, up > 0.5 ? 'salta' : 'quieto', t); if (up <= 0.5) { this.kid.j.armR.rotation.set(0.15, 0, 2.5 + Math.sin(t * 2.6) * 0.28); this.kid.j.armL.rotation.set(0, 0, -0.35); this.kid.j.neck.rotation.set(0, 0, Math.sin(t * 1.3) * 0.08); } this.body(this.kid, this.S.kid, 0, 5000, this.mPos, this.mHue, this.mBri, 2); this.uM.uA.value = this.alpha * amount * 1.35; this.uM.uTam.value = 2.1;
     }
     else if (s === 'arriba') { for (let i = 0; i < N; i++) { const h = (r[i] * 31 + i * 0.0137) % 1, an = r[i] * 6.283 * 9, q = 3 + 24 * Math.sqrt((i * 0.618) % 1), c = Math.floor(an * 2) / 2 + 0.25, y = ((h * 40 + t * 1.5) % 40); T[i * 3] = p.x + Math.cos(c + t * 0.02) * q; T[i * 3 + 1] = p.y - 4 + y; T[i * 3 + 2] = p.z - 8 + Math.sin(c + t * 0.02) * q; H[i] = 0.35 + 0.6 * h; } tam = 1.7; k = 1.6; a *= 0.85; this.center.set(p.x, p.y + 6, p.z - 12); }
     else if (s === 'bandada') { const L = 46; for (let i = 0; i < N; i++) { const b = i % L, w = (i * 0.618) % 1 * 2 - 1, v = r[i], side = b % 2 ? 1 : -1, rank = Math.ceil(b / 2), fl = Math.sin(t * 4.2 - rank * 0.35) * 0.55; const cx = p.x + side * rank * 1.35 + Math.sin(t * 0.2) * 9, cy = p.y + 9 + Math.sin(t * 0.33 + rank * 0.1) * 1.6, cz = p.z - 26 + rank * 1.1 - Math.cos(t * 0.13) * 10; T[i * 3] = cx + w * 1.25 * (1 - Math.abs(fl) * 0.2); T[i * 3 + 1] = cy + Math.abs(w) * fl * 1.1; T[i * 3 + 2] = cz + (v - 0.5) * 0.75 * (1 - Math.abs(w)); H[i] = 0.62 + 0.38 * v; } tam = 1.25; k = 5; damp = 4; a *= smooth(0, 3, this.hold) * (g.eyes > 0.1 ? 1 : 0.75); this.center.set(p.x, p.y + 9, p.z - 24); }

@@ -6,6 +6,8 @@ export const U = {
   uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uRes: { value: new THREE.Vector2(1, 1) },
   // cuánto respiran, fluyen, se curvan, se separan en colores, se deshacen
   uResp: { value: 0 }, uFluye: { value: 0 }, uCurva: { value: 0 }, uSepara: { value: 0 }, uDeshace: { value: 0 },
+  // lo ya recorrido por el papel que fluye, el viento y las nubes: se suma cuadro a cuadro (multiplicar por el reloj aceleraría todo con los minutos)
+  uCorre: { value: 0 }, uSopla: { value: 0 }, uNubes: { value: 0 },
   uEyes: { value: 0 }, uStorm: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0 }, uGota: { value: 0 },
   uFogC: { value: new THREE.Color() }, uFogD: { value: 0.002 }, uFogAlt: { value: 0 },
   uSunC: { value: new THREE.Color() }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uSunI: { value: 1 },
@@ -52,7 +54,7 @@ vec3 sky(vec3 d, float detail){
   }
   // nubes altas: hojas rasgadas, cada una con su sombra
   if(e>.015&&uCubre>.01){
-    vec2 uv=d.xz/(e+.16); uv=uv*.55+vec2(uTime*.006,uTime*.012)*(1.+uStorm*2.5);
+    vec2 uv=d.xz/(e+.16); uv=uv*.55+vec2(.006,.012)*uNubes;
     float n=detail>.5?fbm5(uv):fbm3(uv); n+=.035*sin(uTime*.4+uv.x*7.)*uFluye;
     float hz=smoothstep(.015,.13,e);
     for(int i=0;i<4;i++){
@@ -88,7 +90,7 @@ vec3 sky(vec3 d, float detail){
 `;
 
 export const VERT_HEAD = /* glsl */`
-uniform float uTime,uResp,uFluye,uCurva,uDeshace,uWind,uEyes,uHoja; uniform vec3 uCam,uPlayer;
+uniform float uTime,uCorre,uSopla,uResp,uFluye,uCurva,uDeshace,uWind,uEyes,uHoja; uniform vec3 uCam,uPlayer;
 varying vec3 vP; varying vec3 vWN; varying float vPeri; varying float vAO; varying float vR; varying float vSeed;
 #ifdef PASTO
 varying vec4 vTin;
@@ -121,7 +123,7 @@ vec3 deforma(vec3 p, vec3 n){
 `;
 
 export const FRAG_HEAD = /* glsl */`
-uniform float uTime,uResp,uFluye,uCurva,uSepara,uDeshace,uEyes,uStorm,uWet,uFogD,uFogAlt,uWind,uGota,uCueva; uniform vec3 uFogC,uCam; uniform vec2 uRes;
+uniform float uTime,uCorre,uNubes,uResp,uFluye,uCurva,uSepara,uDeshace,uEyes,uStorm,uWet,uFogD,uFogAlt,uWind,uGota,uCueva; uniform vec3 uFogC,uCam; uniform vec2 uRes;
 uniform vec4 uLuz[${LUCES}]; uniform vec3 uLuzC[${LUCES}]; uniform vec4 uPulso[${PULSOS}]; uniform float uPulsoA[${PULSOS}];
 varying vec3 vP; varying vec3 vWN; varying float vPeri; varying float vAO; varying float vR; varying float vSeed;
 #ifdef PASTO
@@ -197,7 +199,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         float bri=0.; vec3 capas=vec3(1.); float lineaI=0.; float tinteI=.3;
         #ifdef CURVAS
           float hh=vP.y*uPaso+(fbm3(vP.xz*.11)-.4)*1.5+(vn(vP.xz*1.9+vP.y*.7)-.5)*.16+(vn(vP.xz*7.+vP.y*3.)-.5)*.05*(1.-fz);
-          hh+=uFluye*(.30+pr)*(uTime*.13+1.1*vn(vP.xz*.07+uTime*.035));
+          hh+=uCorre*.075+uFluye*(.30+pr)*1.1*vn(vP.xz*.07+uTime*.035)+uFluye*pr*.55*sin(uTime*.31+vP.x*.07+vP.y*.5);
           float aw=fwidth(hh); float sp=uSepara*(.10+pr*.9)*.17;
           capas=vec3(hoja(hh-sp,aw),hoja(hh,aw),hoja(hh+sp,aw));
           float ff=fract(hh); lineaI=(1.-smoothstep(0.,max(.05,aw*2.),ff))*(1.-smoothstep(.4,1.2,aw)); tinteI=h11(floor(hh)+3.);
@@ -209,15 +211,15 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
             float an=atan(N.x,N.z); float hv=an*3.2+vn(vec2(an*2.,vP.y*.8))*3.+vP.y*.35+uFluye*(.3+pr)*sin(vP.y*1.3-uTime*.5)*.8;
             float cy=floor(vP.y*.62+vSeed*3.), fy=(fract(vP.y*.62+vSeed*3.)-.5)/.62; float a0=h11(cy+vSeed*57.)*6.283-3.1416; float da=mod(an-a0+3.1416,6.2832)-3.1416;
             float cara=clamp(uFluye*1.5-.25,0.,1.)*smoothstep(.30,.75,pr)*step(.35,h11(cy*3.+vSeed*91.)); float de=length(vec2(abs(da)-mix(.0,.46,cara),fy*2.1)*vec2(1.,1.+.5*cara));
-            float ojo=smoothstep(.62,.18,de); hv=mix(hv,de*11.-uTime*.25*uFluye,ojo*(.55+.45*cara)); float pup=smoothstep(.17,.09,de)*cara+.5*smoothstep(.10,.05,de);
+            float ojo=smoothstep(.62,.18,de); hv=mix(hv,de*11.-uCorre*.25,ojo*(.55+.45*cara)); float pup=smoothstep(.17,.09,de)*cara+.5*smoothstep(.10,.05,de);
             float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.3;
             capas=vec3(hoja(hv*.5-sp,aw*.5),hoja(hv*.5,aw*.5),hoja(hv*.5+sp,aw*.5)); lineaI=(1.-smoothstep(0.,max(.08,aw*2.),fract(hv*.5)))*(1.-smoothstep(.4,1.,aw)); tinteI=.55+.4*cara; diffuseColor.rgb*=1.-.75*pup; capas+=.5*cara*smoothstep(.05,.03,length(vec2(abs(da)-.40,fy*2.1+.05)));
           #elif defined(CUERPO)
             // el papel va pegado al cuerpo: se mueve con él, y en la piel casi no se nota
-            float hv=qL.y*1.3+vn(pl*2.3)*1.6+vn(pl*9.)*.2+uFluye*(.3+pr)*uTime*.18; float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.22;
+            float hv=qL.y*1.3+vn(pl*2.3)*1.6+vn(pl*9.)*.2+uCorre*.11+uFluye*(.3+pr)*.5*sin(uTime*.23+vP.y*.6); float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.22;
             capas=mix(vec3(1.),vec3(hoja(hv-sp,aw),hoja(hv,aw),hoja(hv+sp,aw)),.5*pap); lineaI=(1.-smoothstep(0.,max(.06,aw*2.),fract(hv)))*.8*(1.-smoothstep(.4,1.,aw)); tinteI=.8;
           #else
-            float hv=(vP.y*1.3+vn(pl*2.3)*.9+vn(pl*9.)*.12)*uPaso+uFluye*(.3+pr)*uTime*.18; float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.22;
+            float hv=(vP.y*1.3+vn(pl*2.3)*.9+vn(pl*9.)*.12)*uPaso+uCorre*.11+uFluye*(.3+pr)*.6*sin(uTime*.23+vP.y*.4); float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.22;
             capas=mix(vec3(1.),vec3(hoja(hv-sp,aw),hoja(hv,aw),hoja(hv+sp,aw)),.55); lineaI=(1.-smoothstep(0.,max(.06,aw*2.),fract(hv)))*.8*(1.-smoothstep(.4,1.,aw)); tinteI=h11(floor(hv)+1.);
           #endif
         #endif
@@ -228,7 +230,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         // fibra del papel
         float fib=(vn(pl*vec2(46.,7.))-.5)*.11+(vn(pl*vec2(6.,38.))-.5)*.07; diffuseColor.rgb*=1.+fib*(1.-smoothstep(4.,26.,vR));
         // pliegues en rombo
-        vec4 rb=rombo(pl*.42+vec2(0.,uTime*.02*uFluye)); float pli=smoothstep(.035,.0,rb.z)+.5*smoothstep(.02,.0,rb.w);
+        vec4 rb=rombo(pl*.42+vec2(0.,uCorre*.02)); float pli=smoothstep(.035,.0,rb.z)+.5*smoothstep(.02,.0,rb.w);
         diffuseColor.rgb*=1.-.22*pli*clamp(uFluye*1.2-.25,0.,1.)*clamp(pr*1.3-.2,0.,1.)*(1.-fz);
         // mojado: oscurece y la tinta chorrea por las paredes
         float moj=uWet*(1.-uCueva*.5); float pared=1.-smoothstep(.45,.85,N.y);

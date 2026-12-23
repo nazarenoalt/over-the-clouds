@@ -1,4 +1,4 @@
-import { clamp, ease, fbm, lerp, noise, ridge, smooth } from '../core/math';
+import { angDiff, clamp, ease, fbm, lerp, noise, ridge, rng, smooth } from '../core/math';
 import type { Beat, Env, Game, Psy, SceneDef } from './game';
 import { Route, type Builder, type LevelDef, type Near, type Stream } from './level';
 
@@ -20,19 +20,25 @@ function nearAll(routes: Route[], x: number, z: number): Near & { route: number 
   return b;
 }
 function streamDist(s: Stream, x: number, z: number) {
-  let best = 1e9, y = 0, w = 1;
+  let best = 1e9, y = 0, w = 1, p = 0;
   for (let i = 0; i < s.pts.length - 1; i++) {
     const a = s.pts[i], b = s.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
     const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
-    if (d < best) { best = d; y = lerp(a[2], b[2], t); w = lerp(a[3], b[3], t); }
+    if (d < best) { best = d; y = lerp(a[2], b[2], t); w = lerp(a[3], b[3], t); p = smooth(0.4, 1.1, (a[2] - b[2]) / (Math.hypot(dx, dz) || 1)); }
   }
-  return { d: best, y, w };
+  return { d: best, y, w, p };
 }
 const carve = (g: number, s: Stream, x: number, z: number, bank = 0.9) => {
   const q = streamDist(s, x, z);
-  g = Math.min(g, q.y + 0.35 + Math.max(0, q.d - q.w * 1.2) * bank + noise(x * 0.3, z * 0.3) * 0.2);
-  return lerp(g, q.y - 0.55, smooth(q.w * 1.25, q.w * 0.6, q.d));
+  g = Math.min(g, q.y + 0.35 + q.p * 0.7 + Math.max(0, q.d - q.w * 1.2) * bank + noise(x * 0.3, z * 0.3) * 0.2);
+  return lerp(g, q.y - 0.55 - q.p * 1.1, smooth(q.w * 1.25, q.w * 0.6, q.d));
 };
+/** piedras a los costados de cada salto de agua */
+function salto(b: Builder, s: Stream) {
+  const r = rng(Math.round(s.pts[0][1] * 7 + 999)); // azar propio: no mueve las demás piedras
+  for (let i = 0; i < s.pts.length - 1; i++) { const a = s.pts[i], c = s.pts[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; if ((a[2] - c[2]) / L < 0.45) continue; const nx = -(c[1] - a[1]) / L, nz = (c[0] - a[0]) / L;
+    for (const t of [0.15, 0.55, 0.95]) for (const sd of [-1, 1]) { const w = lerp(a[3], c[3], t), e = 0.5 + r() * 0.75, d = (w * 1.12 + e * 0.75) * sd, x = lerp(a[0], c[0], t) + nx * d, z = lerp(a[1], c[1], t) + nz * d; if (b.lv.near(x, z).d < b.lv.near(x, z).w + e * 0.4) continue; b.add('roca', x, z, { s: e, r: r() * 6, v: Math.floor(r() * 1000), y: Math.min(lerp(a[2], c[2], t), asiento(b, x, z, e)) - e * 0.12 }); } }
+}
 /** bóveda de cueva sobre una ruta, entre dos z: donde se angosta, es una grieta alta */
 const vault = (r: Route, zNear: number, zFar: number, H: number, reach = 13) => (x: number, z: number): number | null => {
   if (z > zNear || z < zFar) return null;
@@ -105,7 +111,7 @@ export const PIT = { x: 0, z: 0 }, POOL0 = { x: 3.7, z: -3.4, r: 1.9 };
 function claro(final: boolean): LevelDef {
   const R = claroRoute();
   return {
-    id: final ? 'claro2' : 'claro', box: [-58, -114, 58, 82], routes: [R], far: 1, drop: 6, piedra: mix(C.roca, C.seco, 0.18),
+    id: final ? 'claro2' : 'claro', box: [-58, -114, 58, 82], routes: [R], far: 1, ...(final && { alba: 13 }), drop: 6, piedra: mix(C.roca, C.seco, 0.18),
     height(x, z) {
       const n = R.near(x, z), g = sierra(n, x, z, claroL(z, n.side), 11, 24) + fbm(x * 0.12, z * 0.12, 3) * 0.6 * smooth(1, 8, n.d) * smooth(1, 6, Math.hypot(x, z));
       return g - 0.34 * smooth(POOL0.r + 0.9, POOL0.r - 0.7, Math.hypot(x - POOL0.x, z - POOL0.z));
@@ -180,6 +186,7 @@ const s1: SceneDef = {
       },
       props(b) {
         for (const [x, z] of [[0.7, -95.4], [-0.3, -97.1], [0.6, -98.8], [-0.1, -100.5]]) b.pad(x, z, 0.72, 3.02, 'piedra');
+        salto(b, arroyo1); salto(b, arroyo2);
         formar(b, R, sierraL, 14, -240, { no: (x, z, r) => Math.min(streamDist(arroyo1, x, z).d - 3.4, streamDist(arroyo2, x, z).d - 1.8) < r });
         b.scatter('roca', 60, 0, 30, { s: [0.4, 2], maxSlope: 2 }); b.scatter('pampa', 110, -1, 14, { s: [0.8, 1.5], where: (x, z, n) => n.d > 1.5 });
         b.scatter('tabaquillo', 46, 0.2, 24, { s: [0.7, 1.3], solid: 0.3, maxSlope: 1.4 });
@@ -315,7 +322,7 @@ const s4: SceneDef = {
     { id: 'correr', max: 75, goal: [1.5, -78], done: g => g.p.z < -74.5 },
     { id: 'ramas', max: 55, want: 'rama', pull: false, done: g => RAMAS.every((_, i) => g.touched('rama' + i)), env: { rayos: 0.7 }, psy: psy(0.42, 0.4, 0.14, 0.3),
       tick(g) { RAMAS.forEach(([x, z], i) => { if (dist(g, x, z) < 1 || g.bt > 32 + i * 7) g.auto('rama' + i); }); }, exit(g) { RAMAS.forEach((_, i) => g.auto('rama' + i)); } },
-    { id: 'baja-el-rayo', max: 9, pull: false, enter(g) { g.bolt(g.kite.x + 2, g.p.y + 42, g.kite.z - 6, 1); g.emit('electrizar'); }, tick(g, dt) { g.kite.lit = ease(g.kite.lit, g.bt > 1.6 ? 1 : 0, 0.8, dt); } },
+    { id: 'baja-el-rayo', max: 9, pull: false, enter(g) { const k = g.kite, dx = k.x - g.p.x, dz = k.z - g.p.z, d = Math.hypot(dx, dz) || 1; g.bolt(k.x + dx / d * 17, g.p.y + 40, k.z + dz / d * 17, 1, [k.x, k.y + 0.6, k.z]); g.emit('electrizar'); }, tick(g, dt) { g.kite.lit = ease(g.kite.lit, g.bt > 1.6 ? 1 : 0, 0.8, dt); } },
     { id: 'prender', max: 26, want: 'hoguera', goal: [0.6, -80.8], enter(g) { g.inter.find(i => i.id === 'hoguera')!.on = true; }, done: g => g.touched('hoguera'), exit(g) { g.auto('hoguera'); g.emit('fuego'); } },
     { id: 'abrigo', max: 34, pull: false, env: { tormenta: 0.7, viento: 0.4, rayos: 0.35 }, psy: psy(0.24, 0.24, 0.06, 0.16),
       enter(g) { g.fox.wet = 1; g.foxAt(9, -72); g.foxTo(2.9, -82.4); },
@@ -458,8 +465,8 @@ const s8: SceneDef = {
       grass: (x, z) => { const n = nearAll([A, B], x, z); return smooth(0, 1.4, streamDist(arroyo8, x, z).d - 2.2) * (0.08 + 0.92 * smooth(0.6, 2.1, n.d)) * (1 - smooth(10, 30, n.d - n.w)); },
       tint: (x, z, _y, sl, n) => { const f = fbm(x * 0.06, z * 0.06, 3); let c = mix(C.lavado, C.pasto, clamp(0.5 + f)); c = mix(c, C.tierra, 0.75 * smooth(1.2, 0.3, n.d)); return mix(c, C.roca, smooth(0.7, 1.15, sl)); },
       props(b) {
-        for (const [x, z] of [[2.6, -86.2], [3.3, -87.9], [2.4, -89.5], [2.9, -91.1]]) b.pad(x, z, 0.72, 7.75, 'piedra');
-        b.add('cascada', -20, -66.5, { s: 1, r: 0.85 }); b.add('humo', -15, -214, { s: 1, id: 'humo' });
+        for (const [x, z] of [[2.6, -86.2], [3.3, -87.9], [2.4, -89.5], [2.9, -91.1]]) b.pad(x, z, 0.72, 7.75, 'piedra'); salto(b, arroyo8);
+        b.add('cascada', -20, -66.5, { s: 1, r: 0.85 }); b.add('humo', -52, -211, { s: 1, id: 'humo' }); b.add('nubecita', 25, -158, { s: 14, r: 0.6, y: 2.6 });
         const no = (x: number, z: number, r: number) => streamDist(arroyo8, x, z).d - 2.4 < r;
         formar(b, A, bajL, 18, -206, { no }); formar(b, B, LB, -114, -206, { dens: 0.6, alto: 0.8, no });
         b.scatter('roca', 60, 0, 30, { s: [0.4, 1.8], maxSlope: 2 }); b.scatter('pampa', 70, -0.6, 10, { s: [0.7, 1.4], where: (_x, _z, n) => n.d > 1.5 });
@@ -505,7 +512,9 @@ const s9: SceneDef = {
       { id: 'cambio', max: 9, pull: false, tick(q, dt) { if (q.ending === 'botas') { q.adult = clamp(q.adult + dt / 7); } else if (near(q) < 7) q.sit = ease(q.sit, 1, 0.8, dt); }, exit(q) { if (q.ending === 'botas') q.adult = 1; else q.flags.figura = 6; } },
       { id: 'verse', max: 17, goal: [POOL0.x - 1.2, POOL0.z + 2.2], pull: g.ending !== 'fuego', done: q => q.ending === 'botas' && q.bt > 9 && q.p.z < -14,
         tick(q, dt) { if (q.ending === 'botas' && dist(q, POOL0.x, POOL0.z) < 3.6 && q.idleLook > 4) { const dx = POOL0.x - q.p.x, dz = POOL0.z - q.p.z; q.p.yaw = ease(q.p.yaw, Math.atan2(-dx, -dz), 0.9, dt); q.p.pitch = ease(q.p.pitch, -0.6, 0.6, dt); } } },
-      { id: 'amanece', max: 34, goal: en(g.level.def.routes[0], -100), env: { niebla: 0.2 }, tick(q, dt) { q.envT.hora = Math.min(7.15, q.envT.hora + dt * 0.065); }, done: q => q.ending === 'botas' && q.p.z < -80 },
+      { id: 'amanece', max: 34, goal: en(g.level.def.routes[0], -100), env: { niebla: 0.2 }, tick(q, dt) { q.envT.hora = Math.min(6.75, q.envT.hora + dt * 0.045);
+        if (q.idleLook > 5 && q.bt > (q.ending === 'fuego' ? 20 : 8)) { q.p.yaw += angDiff(q.p.yaw, -0.23) * (1 - Math.exp(-0.4 * dt)); q.p.pitch = ease(q.p.pitch, 0.2, 0.4, dt); } }, // si nadie mueve la mirada, va sola hacia donde sale el sol
+        done: q => q.ending === 'botas' && q.p.z < -80 },
     ] as Beat[];
   },
 };

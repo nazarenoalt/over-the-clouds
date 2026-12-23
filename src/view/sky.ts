@@ -27,7 +27,7 @@ const T = new THREE.Color(), V = new THREE.Vector3();
 
 export interface Light { amb: number; top: THREE.Color; bot: THREE.Color; day: number }
 /** Todo el cielo sale de la hora y la tormenta: mueve luz, niebla y nubes a la vez. */
-export function applySky(e: Env, kind: string | undefined, out: Light) {
+export function applySky(e: Env, kind: string | undefined, out: Light, alba?: number) {
   let a = KEYS[0], b = KEYS[1]; const h = clamp(e.hora, 0, 23.99);
   for (let i = 0; i < KEYS.length - 1; i++) if (h >= KEYS[i].h && h <= KEYS[i + 1].h) { a = KEYS[i]; b = KEYS[i + 1]; }
   const t = clamp((h - a.h) / (b.h - a.h || 1)), st = clamp(e.tormenta), night = lerp(a.st, b.st, t), day = 1 - night;
@@ -37,6 +37,7 @@ export function applySky(e: Env, kind: string | undefined, out: Light) {
   U.uZen.value.lerp(T.lerpColors(S_ZEN, S_ZEN_N, nite), smooth(0.1, 0.85, st)); U.uHor.value.lerp(T.lerpColors(S_HOR, S_HOR_N, nite), smooth(0.15, 0.95, st) * 0.92);
   const sunI = lerp(a.i, b.i, t) * lerp(1, 0.1, smooth(0.15, 0.85, st));
   U.uSunI.value = sunI; U.uSunD.value.copy(V.lerpVectors(a.dir, b.dir, t).normalize());
+  if (alba !== undefined && h < 9) { const az = alba * Math.PI / 180, al = lerp(0.12, 0.56, clamp((h - 5.6) / 1.1)); U.uSunD.value.set(Math.sin(az) * Math.cos(al), Math.sin(al), -Math.cos(az) * Math.cos(al)); }
   U.uStars.value = night * (1 - smooth(0.1, 0.5, st));
   U.uCubre.value = clamp(0.30 + st * 0.72); U.uFrente.value = e.frente * lerp(1, 0.35, smooth(0.5, 1, st)); U.uStorm.value = st;
   U.uNubeC.value.copy(NUBE).lerp(U.uHor.value, 0.35).multiplyScalar(lerp(1, 0.16, nite)).lerp(T.lerpColors(NUBE_S, c(0x2a3260), nite), smooth(0.05, 0.7, st));
@@ -55,7 +56,7 @@ export function makeSky() {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: true, uniforms: U as any,
     vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*400.,1.); gl_Position=p.xyww; gl_Position.z*=.99999; }`,
-    fragmentShader: `uniform float uTime,uFluye,uSepara,uStorm,uEyes,uCueva; varying vec3 vD; ${NOISE}${SKY}
+    fragmentShader: `uniform float uTime,uNubes,uFluye,uSepara,uStorm,uEyes,uCueva; varying vec3 vD; ${NOISE}${SKY}
       void main(){ vec3 d=normalize(vD); vec3 col=sky(vec3(d.x,max(d.y,-.02),d.z),1.); if(d.y<0.) col=mix(col,uHor,smoothstep(0.,-.1,d.y));
       if(uEyes>.001){ float l=0.; vec2 uv=d.xz/(abs(d.y)+.25)*2.; float n=vn(uv+uTime*.05)*5.; l=smoothstep(.1,.0,abs(fract(n)-.5)); col=mix(col,vec3(.004,.005,.016)+vec3(.05,.09,.28)*l*.35,uEyes); }
       gl_FragColor=vec4(col,1.); }`,

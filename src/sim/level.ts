@@ -68,6 +68,8 @@ export interface LevelDef {
   streams?: Stream[]; pools?: Pool[];
   /** cuánto se puede caer por debajo del camino antes de que el viento te levante */
   drop?: number;
+  /** hacia dónde sale el sol, en grados desde el norte: justo donde la sierra se abre */
+  alba?: number;
   kind?: 'cueva' | 'nube' | 'adentro' | 'aire';
   far?: number;
   floorOnly?: boolean;

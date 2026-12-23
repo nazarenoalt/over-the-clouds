@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { clamp, lerp, rng, smooth } from '../core/math';
-import { AMARILLO, CUERO, mallaBota, mallaMano, mallaPersona, mallaZorro, PIEL, ROJO, type Medidas, type PersonOpts } from './cuerpos';
+import { ABRIGO, AMARILLO, CUERO, mallaBota, mallaMano, mallaPersona, mallaZorro, PIEL, ROJO, type Medidas, type PersonOpts } from './cuerpos';
 import type { Malla } from './forma';
 import { curve, merge, rock, tint, tube, xf, type G } from './geo';
 import { paper } from './materials';
-export { AMARILLO, CUERO, PIEL, ROJO };
+export { ABRIGO, AMARILLO, CUERO, PIEL, ROJO };
 
 /**
  * Cuerpos articulados. Los mismos datos sirven para la figura sólida y para la de puntos de luz.
@@ -48,7 +48,7 @@ export const bootGeo = (hex: number, dark: number, sole: number, cuero = true, f
 export const pairOf = (g: G, sep: number, open = 0.12) => merge([xf(g.clone(), { p: [-sep, 0, 0.02], r: [0, open, 0] }), xf(g.clone(), { p: [sep, 0, -0.03], r: [0, -open, 0] })]);
 
 // ───────── personas ─────────
-export const NIÑO: PersonOpts = { h: 1.25, coat: AMARILLO, boot: AMARILLO, leg: 0x3a4668, hood: true, kid: true }, ADULTO: PersonOpts = { h: 1.78, coat: 0xe6a91e, boot: CUERO, leg: 0x3a4668, hood: true, kid: false };
+export const NIÑO: PersonOpts = { h: 1.25, coat: AMARILLO, boot: AMARILLO, leg: 0x3a4668, hood: true, kid: true }, ADULTO: PersonOpts = { h: 1.78, coat: ABRIGO, boot: CUERO, leg: 0x6a554b, hood: false, kid: false };
 export function person(o: PersonOpts, mat: THREE.Material): Rig {
   const k = o.h / 1.25, R = new Rig(mat), a = o.kid ? 0 : 1; // proporciones: cabeza grande si es chico
   const hip = lerp(0.5, 0.58, a) * k, sh = lerp(0.36, 0.335, a) * k, hd = lerp(0.115, 0.082, a) * k, w = lerp(1, 0.9, a) * k, leg = hip / 2, M: Medidas = { k, hip, sh, hd, w, leg };
@@ -90,9 +90,9 @@ export function poseFox(R: Rig, m: 'pie' | 'camina' | 'corre' | 'echado' | 'duer
     for (const n in ph) { const p = Math.sin(w + ph[n]), q = Math.cos(w + ph[n]), b = n[0] === 'B'; j['l' + n].rotation.x = p * A + (b ? -0.12 : 0.05); j['s' + n].rotation.x = Math.max(0, q) * lerp(0.7, 1.35, f) * (b ? 1 : -1) * (b ? 1 : 1); }
     B.position.y += Math.sin(w * (f ? 1 : 2)) * lerp(0.012, 0.05, f) + (m === 'salta' ? Math.abs(Math.sin(t * 3.1)) * 0.42 : 0); B.rotation.x = f * Math.cos(w) * 0.12; j.neck.rotation.x = -0.12 - f * 0.45; j.head.rotation.x = 0.1 + f * 0.4; tail(f ? 0.05 : 0.5, 0, 0.14, f ? 7 : 3);
   } else if (m === 'echado' || m === 'duerme') {
-    const d = m === 'duerme' ? 1 : 0; B.position.y = 0.155 + Math.sin(t * 1.1) * 0.006; B.rotation.z = d * 0.12;
-    for (const n of ['FL', 'FR']) { const s = n[1] === 'L' ? -1 : 1; j['l' + n].rotation.set(1.42, 0, s * 0.12); j['s' + n].rotation.x = 0.12; } for (const n of ['BL', 'BR']) { const s = n[1] === 'L' ? -1 : 1; j['l' + n].rotation.set(1.05, 0, s * 0.42); j['s' + n].rotation.x = 0.35; }
-    j.chest.rotation.y = d * 0.5; j.neck.rotation.set(lerp(0.1, -1.05, d), d * 0.75, 0); j.head.rotation.set(lerp(0.02, 0.8, d) + Math.sin(t * 0.7) * 0.03 * (1 - d), d * 0.35 + (1 - d) * look, 0); j.tail.rotation.set(0.12, lerp(0.7, 1.35, d), 0); j.tail2.rotation.set(0, lerp(0.45, 0.85, d), 0); j.tail3.rotation.set(0, lerp(0.3, 0.75, d), 0);
+    const d = m === 'duerme' ? 1 : 0; B.position.y = 0.155 + Math.sin(t * 1.1) * 0.006; B.rotation.z = lerp(0.07, 0.12, d); B.rotation.y = (1 - d) * -0.12;
+    for (const n of ['FL', 'FR']) { const s = n[1] === 'L' ? -1 : 1; j['l' + n].rotation.set(1.42, 0, s * lerp(-0.13, 0.12, d)); j['s' + n].rotation.x = s > 0 ? 0.12 : lerp(-0.22, 0.12, d); } for (const n of ['BL', 'BR']) { const s = n[1] === 'L' ? -1 : 1; j['l' + n].rotation.set(1.05, 0, lerp(s > 0 ? 0.2 : 0.02, s * 0.42, d)); j['s' + n].rotation.x = 0.35; }
+    j.chest.rotation.y = lerp(0.3, 0.5, d); j.neck.rotation.set(lerp(0.02, -1.05, d), d * 0.75, 0); j.head.rotation.set(lerp(0.02, 0.8, d) + Math.sin(t * 0.7) * 0.03 * (1 - d), d * 0.35 + (1 - d) * look, 0); j.tail.rotation.set(0.12, lerp(1.15, 1.35, d) + Math.sin(t * 0.5) * 0.05 * (1 - d), 0); j.tail2.rotation.set(0, lerp(0.8, 0.85, d), 0); j.tail3.rotation.set(0, lerp(0.7, 0.75, d) + Math.sin(t * 0.9) * 0.14 * (1 - d), 0);
   } else if (m === 'sacude') { const s = Math.sin(t * 24); B.rotation.z = s * 0.2; j.neck.rotation.z = Math.sin(t * 24 + 1) * 0.42; j.neck.rotation.x = -0.5; j.head.rotation.z = Math.sin(t * 24 + 2) * 0.5; tail(0.2, 0, 0.8, 24); }
   else { B.position.y += Math.sin(t * 1.5) * 0.004; j.neck.rotation.x = 0.1; j.head.rotation.set(Math.sin(t * 0.6) * 0.06, look + Math.sin(t * 0.43) * 0.12, Math.sin(t * 0.31) * 0.09); tail(0.55, 0, 0.12, 1.7); }
 }
@@ -133,5 +133,5 @@ export const handMat = () => paper({ kind: 'cuerpo', vertexColors: true, paso: 2
 
 /** lo que hay que esculpir antes de empezar, en pedazos: así la pantalla de inicio no se congela */
 export const ESCULTURAS: (() => void)[] = (() => { const m = new THREE.MeshBasicMaterial(); return [
-  () => person(NIÑO, m), () => fox(m), () => person(ADULTO, m), ...([['carrete', true], ['abierta', true], ['carrete', false], ['abierta', false]] as const).map(([k, kid]) => () => mallaMano(kid ? AMARILLO : 0xe6a91e, k, kid)),
+  () => person(NIÑO, m), () => fox(m), () => person(ADULTO, m), ...([['carrete', true], ['abierta', true], ['carrete', false], ['abierta', false]] as const).map(([k, kid]) => () => mallaMano(kid ? AMARILLO : ABRIGO, k, kid)),
   () => bootGeo(AMARILLO, 0xffcf4a, 0xefe4c8, false), () => bootGeo(CUERO, 0x5a3420, 0x2e211e, true)]; })();

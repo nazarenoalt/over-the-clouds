@@ -4,11 +4,11 @@ import type { Env, Ev, Game } from '../sim/game';
 import { PANELS } from '../sim/scenes';
 import { Figuras } from './points';
 import { bigTree, Grass, M, scatterProps, type Batch } from './flora';
-import { embers, flame, Painting, smoke, Thread, waterfall } from './fx';
-import { rock, tint, xf } from './geo';
+import { cortina, embers, flame, Painting, smoke, Thread, waterfall } from './fx';
+import { nubecita, rock, tint, xf } from './geo';
 import { LUCES, paper, PULSOS, U } from './materials';
 import { Post } from './post';
-import { ADULTO, AMARILLO, bootGeo, bowGeo, branch, charMat, CUERO, cup, firepit, fox, hand, handMat, kiteRig, log, NIÑO, pairOf, person, poseFox, posePerson, stump, type Rig } from './rigs';
+import { ABRIGO, ADULTO, AMARILLO, bootGeo, bowGeo, branch, charMat, CUERO, cup, firepit, fox, hand, handMat, kiteRig, log, NIÑO, pairOf, person, poseFox, posePerson, stump, type Rig } from './rigs';
 import { applySky, makeSky, type Light } from './sky';
 import { buildTerrain, type TerrainView } from './terrain';
 import { Mirror, poolMesh, RINGS, streamMesh, uRing, type PoolView } from './water';
@@ -38,7 +38,7 @@ export class View {
     const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.62, 0, -0.52, 0.16, 0, 0, -0.78, 0, 0, 0.62, 0, 0, -0.78, 0, 0.52, 0.16, 0], 3)); this.echo = new THREE.InstancedMesh(eg, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 14); this.echo.frustumCulled = false; this.echo.renderOrder = 5; for (let i = 0; i < 14; i++) { this.hist.push(new THREE.Matrix4()); this.echo.setColorAt(i, c.setHex(0)); } this.scene.add(this.echo);
     this.foxR = fox(this.foxMat); this.foxR.root.scale.setScalar(0.92); this.scene.add(this.foxR.root); const cm = charMat(), bm = charMat(), hm = handMat();
     this.kidR = person(NIÑO, cm).layer(2); this.adR = person(ADULTO, cm).layer(2); cm.userData.uGlow.value = 0.4; for (const R of [this.kidR, this.adR]) for (const m of R.meshes) { m.castShadow = m.receiveShadow = false; m.renderOrder = 50; m.onBeforeRender = r => r.clearDepth(); } this.scene.add(this.kidR.root, this.adR.root);
-    for (const [k, coat] of [['kid', AMARILLO], ['adult', 0xe6a91e]] as const) for (const n of ['reel', 'open', 'left'] as const) { const m = new THREE.Mesh(hand(coat, n === 'reel', k === 'kid'), hm); m.layers.set(1); m.frustumCulled = false; m.visible = false; if (n === 'left') m.scale.x = -1; this.cam.add(m); this.hands[k][n] = m; } this.scene.add(this.cam);
+    for (const [k, coat] of [['kid', AMARILLO], ['adult', ABRIGO]] as const) for (const n of ['reel', 'open', 'left'] as const) { const m = new THREE.Mesh(hand(coat, n === 'reel', k === 'kid'), hm); m.layers.set(1); m.frustumCulled = false; m.visible = false; if (n === 'left') m.scale.x = -1; this.cam.add(m); this.hands[k][n] = m; } this.scene.add(this.cam);
     const bk = bootGeo(AMARILLO, 0xffcf4a, 0xefe4c8, false), ba = bootGeo(CUERO, 0x5a3420, 0x2e211e, true); for (const [arr, g, s] of [[this.feet, bk, 0.72], [this.feetA, ba, 1.05]] as const) for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(g, bm); m.scale.setScalar(s); m.layers.set(1); this.scene.add(m); arr.push(m); }
   }
 
@@ -46,7 +46,7 @@ export class View {
     this.level.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !(m as any).isInstancedMesh && !m.userData.keep) m.geometry.dispose(); if ((m as any).isInstancedMesh) (m as THREE.InstancedMesh).dispose(); }); this.level.clear(); this.terrain?.hmap.dispose(); this.terrain?.tmap.dispose(); this.paintings.forEach(p => p.tex.dispose()); this.paintings = []; this.anims = []; this.em = []; this.pools = [];
     const L = g.level, T = this.terrain = buildTerrain(L); this.level.add(T.group); this.weather.bind(T); this.grass.bind(T); this.grass.mesh.visible = L.def.kind !== 'adentro';
     const sp = scatterProps(L, T); this.level.add(sp.group); this.batches = sp.batches;
-    for (const s of L.def.streams ?? []) this.level.add(streamMesh(s));
+    for (const s of L.def.streams ?? []) this.level.add(streamMesh(s, L.pads.filter(p => Math.abs((L.waterAt(p.x, p.z) ?? -99) - p.y) < 1).slice(0, 5).map(p => ({ x: p.x, z: p.z, r: p.r }))));
     for (const p of L.def.pools ?? []) { const v = poolMesh(p, p.r > 50); this.pools.push(v); this.level.add(v.mesh); }
     for (const p of L.pads) if (!L.def.kind || true) this.pad(p, L.def.id === 'corazon');
     for (const p of L.props) this.prop(p, g, L.def.id);
@@ -54,7 +54,7 @@ export class View {
   }
   private slab = 0;
   private pad(p: { x: number; z: number; r: number; y: number }, floating: boolean) {
-    const g = tint(rock(31 + (this.slab++ % 5), floating ? 0.55 : 0.6, 3), floating ? 0x767c9a : 0x9d968f), a = g.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i); const q = Math.hypot(a.getX(i), a.getZ(i)); if (y > 0.12) y = 0.12 + (y - 0.12) * 0.06; if (floating && y < 0) y *= 2.6 * Math.max(0.2, 1.15 - q * 0.6); a.setY(i, y); } g.computeVertexNormals();
+    const g = tint(rock(31 + (this.slab++ % 5), floating ? 0.55 : 0.6, 3), floating ? 0x767c9a : 0xc9bfae), a = g.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i); const q = Math.hypot(a.getX(i), a.getZ(i)); if (y > 0.12) y = 0.12 + (y - 0.12) * 0.06; if (floating && y < 0) y *= 2.6 * Math.max(0.2, 1.15 - q * 0.6); a.setY(i, y); if (!floating) { const c = g.attributes.color, k = smooth(0.02, 0.11, y), v = smooth(0.55, 0.95, q + noise(a.getX(i) * 3 + this.slab, a.getZ(i) * 3) * 0.3) * k * 0.55; c.setXYZ(i, lerp(c.getX(i) * lerp(0.5, 1.1, k), 0.3, v), lerp(c.getY(i) * lerp(0.5, 1.1, k), 0.36, v), lerp(c.getZ(i) * lerp(0.55, 1, k), 0.1, v)); } } g.computeVertexNormals();
     const m = new THREE.Mesh(g, M.roca), s = p.r * 1.12; m.scale.set(s, floating ? s * 0.8 : 0.9, s); m.position.set(p.x, p.y - (floating ? s * 0.8 * 0.13 : 0.9 * 0.13), p.z); m.rotation.y = this.slab * 1.7; m.castShadow = m.receiveShadow = true; this.level.add(m);
   }
   private emis(x: number, y: number, z: number, r: number, hex: number, k: number, f?: (g: Game) => number) { this.em.push({ x, y, z, r, c: new THREE.Color(hex), k, f }); }
@@ -83,7 +83,8 @@ export class View {
       case 'flor': this.emis(x, y + 0.5, z, 3, 0xcfe4ff, 0.5, q => q.touched(p.id) ? 1 : 0.0); break;
       case 'botaza': { const b = this.put(bootGeo(0x4d5488, 0x343a68, 0x23274c, true, 2), M.bota, x, y - 0.4, z, Math.PI + p.r, 58); b.castShadow = false; const w = waterfall(6, 19.5, 1); w.position.set(x, 1.2, z + 58 * 0.052); b.updateMatrix(); this.level.add(w); w.position.set(x - Math.sin(p.r) * 2, 0.4, z + 3.2); w.position.z += 0; this.emis(x, 8, z + 12, 26, 0x5a86ff, 1.6); this.emis(x * 0.72, 2.2, z + 9, 15, 0x9fc4ff, 1.3); break; }
       case 'cascada': { const w = waterfall(3.4, 11); w.position.set(x, y - 0.6, z); w.rotation.y = p.r; this.level.add(w); break; }
-      case 'humo': { const h = smoke(9, 46, 0, 0.95); h.mesh.position.set(x, y + 3, z); this.level.add(h.mesh); break; }
+      case 'nubecita': { const r = p.s ?? 12, alto = 17, c = this.put(nubecita(), M.nubecita, x, y + alto, z, p.r ?? 0, r); c.receiveShadow = false; c.castShadow = false; const l = cortina(r * 0.72, alto + 1.5); l.position.set(x, y - 1.2, z); this.level.add(l); this.anims.push((_q, _dt, t) => { c.position.y = y + alto + Math.sin(t * 0.35) * 0.35; }); break; }
+      case 'humo': { const h = smoke(13, 74, 0, 0.95, 1); h.mesh.position.set(x, y + 3, z); this.level.add(h.mesh); break; }
     }
   }
 
@@ -99,14 +100,16 @@ export class View {
   resize(w: number, h: number, dpr: number) { this.size = { w, h, dpr }; this.r.setPixelRatio(1); this.r.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.cam.aspect = w / h; this.cam.fov = w < h ? 82 : 68; this.cam.updateProjectionMatrix(); }
 
   private applyEnv(e: Env, g: Game) {
-    const L = this.li; applySky(e, g.level.def.kind, L); const s = this.sun; s.color.copy(U.uSunC.value); s.intensity = U.uSunI.value * 1.15; this.hemi.color.copy(L.top); this.hemi.groundColor.copy(L.bot); this.hemi.intensity = L.amb * 1.9;
+    const L = this.li; applySky(e, g.level.def.kind, L, g.level.def.alba); const s = this.sun; s.color.copy(U.uSunC.value); s.intensity = U.uSunI.value * 1.15; this.hemi.color.copy(L.top); this.hemi.groundColor.copy(L.bot); this.hemi.intensity = L.amb * 1.9;
     // adentro de una cueva la niebla es oscura; afuera, del color del cielo
     const d = this.deep; if (d > 0.001 && !this.envM) { U.uFogC.value.lerp(new THREE.Color(0x150e18), d * 0.94); U.uFogD.value = lerp(U.uFogD.value, 0.014, d); }
     U.uFogAlt.value = g.level.def.drop === undefined ? 0 : g.level.def.kind === 'nube' ? 0 : 0.8 * (1 - d); U.uWind.value = e.viento * (1 - g.p.shelter * 0.6); U.uWet.value = e.mojado; U.uGota.value = e.gota; U.uCueva.value = d;
   }
 
+  /** el reloj del dibujo, y lo que ya recorrieron el viento, las nubes y el papel */
+  avanza(dt: number) { this.t += dt; U.uTime.value = this.t; U.uCorre.value += dt * U.uFluye.value; U.uSopla.value += dt * U.uWind.value; U.uNubes.value += dt * (1 + U.uStorm.value * 2.5); }
   frame(dt: number, g: Game, a: Ajustes) {
-    const p = g.p, k = g.kite, calma = a.calma ? 1 : 0, cam = this.cam; dt = Math.min(dt, 0.1); this.t += dt; this.frameN++; U.uTime.value = this.t;
+    const p = g.p, k = g.kite, calma = a.calma ? 1 : 0, cam = this.cam; dt = Math.min(dt, 0.1); this.avanza(dt); this.frameN++;
     // ojos: primero se cierran los párpados, después se abre lo de adentro
     const eC = g.eyes, inner = smooth(0.44, 0.56, eC), lid = eC < 0.5 ? smooth(0.02, 0.46, eC) : 1 - smooth(0.54, 0.98, eC); U.uEyes.value = inner;
     const I = a.intensidad * (calma ? 0.3 : 1), boost = 1 + inner * 0.7; U.uResp.value = g.psy.respira * I * boost; U.uFluye.value = g.psy.fluye * I * boost; U.uCurva.value = g.psy.curva * I; U.uSepara.value = g.psy.separa * I * boost; U.uDeshace.value = g.psy.deshace * I;
@@ -122,7 +125,7 @@ export class View {
 
     this.kiteFrame(dt, g, eC); this.foxFrame(dt, g); this.handsFrame(dt, g, C); for (const f of this.anims) f(g, dt, this.t);
     const lento = g.scene.id === 'bajada' ? 0.93 * smooth(-118, -90, p.z) * 1 : 0, jir = clamp((g.level.def.kind === 'nube' ? smooth(0.12, 0.9, g.env.niebla) * 1.2 : g.scene.id === 'corazon' || g.scene.id === 'cornisa' ? g.env.tormenta * 0.7 : 0) * (1 - p.shelter));
-    this.weather.update(dt, { gota: g.scene.id === 'bajada' ? Math.max(g.env.gota, 0.34 * lento) : g.env.gota, eyes: eC > 0.5 ? inner : 0, lento, jirones: jir, bolts: g.bolts, ground: (x, z) => g.level.ground(x, z), calma, detail: this.q.lluvia });
+    this.weather.update(dt, { gota: g.scene.id === 'bajada' ? Math.max(g.env.gota, 0.34 * lento) : g.env.gota, eyes: eC > 0.5 ? inner : 0, lento, jirones: jir, bolts: g.bolts, cometa: k, ground: (x, z) => g.level.ground(x, z), calma, detail: this.q.lluvia });
     this.fig.drawn = Math.floor(this.fig.n * this.q.puntos); this.fig.update(dt, g, (0.55 + 0.45 * a.intensidad) * (calma ? 0.8 : 1), 1); const inv = this.level.getObjectByName('inverso') as THREE.Mesh | undefined; if (inv) inv.visible = U.uDeshace.value > 0.05 || g.env.niebla > 0.3;
     this.lights(g, dt);
 
@@ -139,12 +142,12 @@ export class View {
 
   private mirrors(g: Game, a: Ajustes, dt: number) {
     let best: PoolView | null = null, bd = 34; const p = g.p, cam = this.cam; for (const v of this.pools) { const d = v.def.r > 50 ? 0 : Math.hypot(v.def.x - p.x, v.def.z - p.z); if (d < bd) { bd = d; best = v; } v.mesh.visible = v.def.r > 50 || d < 60; }
-    if (!best) return; const md = best.def.mirror, H = Math.round(clamp(this.post.main.height * this.q.espejo * (best.def.r > 50 ? 0.62 : 0.8), 160, 1100)), W = Math.round(H * cam.aspect); best.u.uDrops.value = md === 'tormenta' ? 0.92 : md === 'niño' && g.level.def.kind === 'adentro' ? 0 : md === 'sol' ? 0.04 : g.level.def.kind === 'cueva' ? 0.12 : g.env.gota * 0.95; best.u.uBrillo.value = md === 'sol' ? 1.5 : g.level.def.kind === 'cueva' ? 1.5 : 1;
+    if (!best) return; const md = best.def.mirror, H = Math.round(clamp(this.post.main.height * this.q.espejo * (best.def.r > 50 ? 1 : 0.8), 160, 1100)), W = Math.round(H * cam.aspect); best.u.uDrops.value = md === 'tormenta' ? 0.92 : md === 'niño' && g.level.def.kind === 'adentro' ? 0 : md === 'sol' ? 0.04 : g.level.def.kind === 'cueva' ? 0.12 : g.env.gota * 0.95; best.u.uBrillo.value = md === 'sol' ? 1.25 : g.level.def.kind === 'cueva' ? 1.5 : 1;
     const need = this.frameN % this.q.espejoCada === 0 || this.frameN < 4; this.mirror.resize(W, H); best.u.tMir.value = this.mirror.rt.texture;
     this.mirror.aim(cam, best.def.y); this.fig.ojo2.copy(this.mirror.cam.position); (best.u.mMir.value as THREE.Matrix4).copy(this.mirror.tex); if (!need) return;
     // cada charco guarda su propio cielo
     let env = g.env; if (md === 'tormenta') env = { ...env, tormenta: 0.92, hora: g.level.def.kind === 'nube' ? 20.4 : 19.0, frente: 1, niebla: 0.35, gota: 1, mojado: 1, viento: 0.8 }; if (md === 'sol') env = { ...env, tormenta: 0, hora: 11, frente: 0, niebla: 0.1, gota: 0, mojado: 0, viento: 0.1 };
-    const own = env !== g.env, big = best.def.r > 50, D = best.def, ox = p.x - D.x, oz = p.z - D.z, od = Math.hypot(ox, oz) || 1; this.envM = own ? env : null; if (own) { this.applyEnv(env, g); U.uWet.value = env.mojado; }
+    const own = env !== g.env, big = best.def.r > 50, D = best.def, ox = p.x - D.x, oz = p.z - D.z, od = Math.hypot(ox, oz) || 1; this.envM = own ? env : null; if (own) { this.applyEnv(env, g); U.uWet.value = env.mojado; if (md === 'sol') { U.uHor.value.lerp(U.uZen.value, 0.62); U.uZen.value.multiplyScalar(0.8); U.uCubre.value = 0.1; } }
     const kid = this.kidR.root, ad = this.adR.root, grown = g.scene.id === 'vuelta' && g.ending === 'botas' && g.adult > 0.4; kid.visible = !grown && !big; ad.visible = grown;
     // La figura del charco no es un reflejo del todo: está parada del otro lado, derecha, y me mira.
     const F = grown ? ad : kid, R = grown ? this.adR : this.kidR; if (!big) this.delOtroLado(F, D, grown ? 1.92 : 1.36, dt); if (g.ending === 'lluvia') posePerson(R, 'salta', this.t); else if (p.speed > 0.5) posePerson(R, 'camina', this.t * 0.8); else posePerson(R, 'quieto', this.t, { hand: g.kite.state === 'mano' || g.scene.id === 'claro' ? 1 : 0, reach: this.reach });
@@ -189,8 +192,12 @@ export class View {
     // pies: se ven al mirar abajo
     const F = ad ? this.feetA : this.feet; for (const f of ad ? this.feet : this.feetA) f.visible = false; const vis = p.pitch < -0.35 && g.sit < 0.5 && !g.carry; F.forEach((f, i) => { f.visible = vis; const s = i ? 1 : -1, ph = p.bob * Math.PI + (i ? Math.PI : 0), st = Math.sin(ph) * 0.17 * w, li = Math.max(0, Math.cos(ph)) * 0.09 * w, a = 0.095 * (ad ? 1.35 : 1), cs = Math.cos(p.yaw), sn = Math.sin(p.yaw), fw = 0.1 + st; const x = p.x + cs * s * a - sn * fw, z = p.z - sn * s * a - cs * fw; f.position.set(x, p.y + li + (p.ground ? 0 : 0.05), z); f.rotation.set(0, p.yaw, 0); });
   }
+  private foxPose = ''; private foxGira = 0; private foxGiro = 0;
   private foxFrame(dt: number, g: Game) {
-    const f = g.fox, R = this.foxR; R.root.visible = f.on; if (!f.on) return; R.root.position.set(f.x, f.y, f.z); R.root.rotation.y = f.yaw; this.foxPh += dt * clamp(f.sp / 2.7, 0, 1.6); const to = Math.atan2(-(g.p.x - f.x), -(g.p.z - f.z)), look = clamp(angDiff(f.yaw, to), -0.9, 0.9);
+    const f = g.fox, R = this.foxR; R.root.visible = f.on; this.grass.u.uZorro.value.set(f.x, f.z, !f.on ? 0.01 : f.pose === 'echado' || f.pose === 'duerme' ? 2.1 : 0.7); if (!f.on) return; const to = Math.atan2(-(g.p.x - f.x), -(g.p.z - f.z));
+    // se echa de costado a quien mira: así se le ve el lomo, la cola y la cara
+    if (f.pose !== this.foxPose) { this.foxPose = f.pose; this.foxGira = f.pose === 'echado' ? angDiff(f.yaw, to + 0.95) : 0; } this.foxGiro = ease(this.foxGiro, this.foxGira, f.pose === 'echado' ? 3 : 6, dt); const yaw = f.yaw + this.foxGiro;
+    R.root.position.set(f.x, f.y, f.z); R.root.rotation.y = yaw; this.foxPh += dt * clamp(f.sp / 2.7, 0, 1.6); const look = clamp(angDiff(yaw, to), -0.9, 0.9);
     if (f.pose === 'salta' && f.sp < 1) poseFox(R, 'salta', this.t, 4); else if (f.sp > 3.4) poseFox(R, 'corre', this.foxPh, f.sp); else if (f.sp > 0.25) poseFox(R, 'camina', this.foxPh, f.sp); else poseFox(R, f.pose === 'salta' ? 'pie' : f.pose, this.t, 1, look * 0.8); const w = 1 - f.wet * 0.42; this.foxMat.color.setRGB(w, w, w * 1.03);
   }
   private lights(g: Game, dt: number) {
