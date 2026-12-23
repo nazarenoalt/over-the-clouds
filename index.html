@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Aguacielo</title>
+<meta name="claude:search" content="Aguacielo es un cuento jugable en primera persona, sin palabras, de unos veinte minutos: un niño de impermeable amarillo sigue una cometa roja hacia una tormenta, entre sierras, cuevas, arroyos y nubes. Mundo 3D de papel recortado, psicodelia suave, sonido en 3D y música que se compone sola. Se juega con teclado y mouse o en el celular, mejor con auriculares.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1d2447">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1 27 12 16 31 5 12z' fill='%23e23c28'/%3E%3Cpath d='M16 1v30M5 12h22' stroke='%23f6e6c4' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+:root{--papel:#efe2c6;--tinta:#1b1c36;--rojo:#e23c28;--amar:#f6b81c;--sa:env(safe-area-inset-left,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#1d2447;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;font:600 17px/1.2 ui-rounded,"SF Pro Rounded","Hiragino Maru Gothic ProN",Quicksand,Nunito,"Trebuchet MS",system-ui,sans-serif;color:var(--tinta)}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amar);outline-offset:4px;border-radius:8px}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(5vh,20px) 20px calc(max(3.4vh,16px) + var(--sb));transition:opacity .9s;z-index:5}
+#menu.off,#panel.off{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
+#titulo{width:min(86vw,900px);filter:drop-shadow(0 5px 0 rgba(20,20,48,.35)) drop-shadow(0 14px 22px rgba(20,20,48,.35))}
+#jugar{width:clamp(112px,20vh,168px);aspect-ratio:.76;position:relative;filter:drop-shadow(0 6px 0 rgba(20,20,48,.35)) drop-shadow(0 14px 24px rgba(20,20,48,.4));transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+#jugar:hover{transform:translateY(-6px) rotate(4deg)}#jugar svg{width:100%;height:100%;overflow:visible}
+#abajo{display:flex;align-items:center;gap:clamp(10px,2.4vw,26px);flex-wrap:wrap;justify-content:center}
+.ico{width:52px;height:52px;border-radius:50%;background:var(--papel);display:grid;place-items:center;box-shadow:0 4px 0 rgba(20,20,48,.35);transition:transform .2s}
+.ico:hover{transform:translateY(-3px)}.ico svg{width:28px;height:28px}
+#escenas{display:flex;gap:2px;background:var(--papel);border-radius:26px;padding:4px 10px;box-shadow:0 4px 0 rgba(20,20,48,.35)}
+#escenas button{width:32px;height:44px;display:grid;place-items:center}#escenas svg{width:20px;height:28px;transition:transform .2s}#escenas button:hover svg{transform:scale(1.25)}#escenas button[aria-current=true] path.k{fill:var(--rojo)}
+#panel{position:fixed;inset:0;display:grid;place-items:center;background:rgba(18,20,48,.5);z-index:8;padding:16px}
+#hoja{background:var(--papel);width:min(440px,100%);max-height:100%;overflow:auto;border-radius:6px 26px 8px 22px;padding:26px 26px 22px;box-shadow:0 8px 0 rgba(20,20,48,.35),0 30px 60px rgba(10,10,30,.45);display:grid;gap:18px;touch-action:pan-y}
+#hoja label{display:grid;grid-template-columns:32px 118px 1fr;align-items:center;gap:10px}#hoja label svg{width:28px;height:28px}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:32px;background:none;margin:0;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--tinta)}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--tinta)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;background:var(--rojo);transform:rotate(45deg);border-radius:3px;border:0}input[type=range]::-moz-range-thumb{width:22px;height:22px;background:var(--rojo);transform:rotate(45deg);border-radius:3px;border:0}
+.sw{appearance:none;-webkit-appearance:none;width:64px;height:32px;border-radius:16px;background:#b9a88a;position:relative;margin:0;transition:background .25s;cursor:pointer}.sw::after{content:"";position:absolute;left:6px;top:6px;width:20px;height:20px;background:var(--papel);transform:rotate(45deg);border-radius:3px;transition:left .25s}.sw:checked{background:var(--tinta)}.sw:checked::after{left:38px;background:var(--amar)}
+#fila{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px}
+#mira{position:fixed;left:50%;top:50%;width:14px;height:20px;transform:translate(-50%,-50%) scale(.3);opacity:0;transition:opacity .25s,transform .25s;z-index:2;pointer-events:none;filter:drop-shadow(0 0 2px rgba(10,10,30,.8))}#mira.on{opacity:.95;transform:translate(-50%,-50%) scale(1)}
+#ayuda{position:fixed;left:50%;bottom:calc(11vh + var(--sb));transform:translate(-50%,14px);opacity:0;transition:opacity .8s,transform .8s;z-index:3;pointer-events:none;display:flex;gap:7px}#ayuda.on{opacity:1;transform:translate(-50%,0)}
+.tecla{min-width:52px;height:52px;padding:0 13px;border-radius:9px 12px 8px 13px;background:var(--papel);border:3px solid var(--tinta);display:grid;place-items:center;font-size:24px;font-weight:800;box-shadow:0 5px 0 var(--tinta),0 0 0 3px rgba(239,226,198,.55)}.tecla svg{width:30px;height:30px}
+#tactil{display:none}#tactil.on{display:block}
+#joy{display:none;position:fixed;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:3px solid rgba(239,226,198,.75);box-shadow:0 0 0 2px rgba(20,20,48,.35);z-index:2;pointer-events:none}#knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(239,226,198,.85);box-shadow:0 0 0 2px rgba(20,20,48,.4)}
+.tb{position:fixed;width:66px;height:66px;border-radius:50%;background:rgba(239,226,198,.82);display:grid;place-items:center;z-index:3;box-shadow:0 0 0 2px rgba(20,20,48,.4);opacity:.72}.tb.on{opacity:1;background:var(--amar)}.tb svg{width:34px;height:34px}
+#bJump{right:calc(22px + var(--sa));bottom:calc(26px + var(--sb))}#bHand{right:calc(100px + var(--sa));bottom:calc(54px + var(--sb))}#bEye{right:calc(24px + var(--sa));bottom:calc(110px + var(--sb))}#bPausa{position:fixed;right:calc(14px + var(--sa));top:calc(14px + env(safe-area-inset-top,0px));z-index:3;width:46px;height:46px;opacity:.7}
+#nogl{display:none;position:fixed;inset:0;place-items:center;background:var(--papel);z-index:20}#nogl svg{width:160px}
+@media(max-width:560px){#hoja label{grid-template-columns:28px 98px 1fr;gap:8px}#hoja{padding:20px 18px}#escenas button{width:28px}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Aguacielo"></canvas>
+<div id="mira" aria-hidden="true"><svg viewBox="0 0 14 20"><path d="M7 1 13 7 7 19 1 7z" fill="none" stroke="#fff6de" stroke-width="2"/></svg></div>
+<div id="ayuda" aria-live="polite"></div>
+<div id="tactil"><div id="joy"><div id="knob"></div></div>
+<button class="tb" id="bEye" aria-label="Cerrar los ojos"></button><button class="tb" id="bHand" aria-label="Tocar"></button><button class="tb" id="bJump" aria-label="Saltar"></button><button class="ico" id="bPausa" aria-label="Ajustes"></button></div>
+<div id="menu"><h1 style="margin:0;display:contents"><svg id="titulo" role="img" aria-label="Aguacielo" viewBox="0 0 900 170"></svg></h1>
+<button id="jugar" aria-label="Empezar"></button>
+<div id="abajo"><button class="ico" id="mAj" aria-label="Ajustes"></button><div id="escenas" role="group" aria-label="Escenas"></div><button class="ico" id="mFull" aria-label="Pantalla completa"></button><span class="ico" id="mAur" role="img" aria-label="Auriculares" style="background:none;box-shadow:none;color:var(--papel);filter:drop-shadow(0 0 3px rgba(16,16,44,.9)) drop-shadow(0 0 8px rgba(16,16,44,.8))"></span></div></div>
+<div id="panel" class="off" role="dialog" aria-label="Ajustes"><div id="hoja"></div></div>
+<div id="nogl"><svg viewBox="0 0 32 32" role="img" aria-label="Este navegador no puede dibujar en 3D"><path d="M16 1 27 12 16 31 5 12z" fill="#b9a88a"/><path d="M6 6 26 26M26 6 6 26" stroke="#e23c28" stroke-width="2.4"/></svg></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
