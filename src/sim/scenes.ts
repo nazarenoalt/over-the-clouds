@@ -246,7 +246,8 @@ const s2: SceneDef = {
 const filoR = () => new Route([[0, 12, 0, 2.2], [1, -6, 1.4, 1.9], [6, -22, 4.4, 1.7], [3, -38, 7.4, 1.8], [-3, -54, 10.4, 1.7], [-2, -70, 13, 1.8], [2, -84, 15, 2.8], [4, -95, 16.2, 3], [10, -112, 18.6, 1.8], [13, -130, 21.6, 1.8], [14, -147, 24.4, 1.8], [11, -166, 27.6, 1.8], [8, -182, 30.4, 1.7], [1, -204, 33.6, 2.6], [-4, -222, 36, 1.8], [-2, -240, 38.2, 1.8], [0, -258, 39.5, 2.2], [0, -292, 39.5, 2.3]]);
 const tunelR = () => new Route([[2, -92, 15.9, 2.4], [-8, -104, 17, 1.8], [-14, -121, 19.4, 1.7], [-16, -140, 23, 2.8], [-14, -160, 27, 1.8], [-10, -184, 31, 1.8], [-1, -203, 33.4, 2.4]]);
 const filoL = lados([[18, 1, 1], [-4, 1, -0.5], [-13, 1, -1], [-48, 1, -1], [-88, 0.9, -1], [-196, 1, -1], [-205, 0.7, -1], [-214, -0.9, -1], [-240, -0.9, -1], [-249, 0.95, 0.95], [-300, 1, 1]]);
-const GAPS = [[-117, -120.4], [-137, -140.6], [-161, -164.6]];
+/** cortes del filo: de borde a borde, un salto caminando alcanza justo (y si no, se agarra) */
+const GAPS = [[-117, -121], [-137, -141], [-161, -165]];
 const s3: SceneDef = {
   id: 'cornisa', place: 'sierra', veil: 'blanco', spawn: { x: 0, z: 4, yaw: 0 },
   start: { psy: psy(0.26, 0.26, 0.08, 0.18), env: env({ hora: 18.8, tormenta: 0.55, gota: 0.6, frente: 1, niebla: 0.4, viento: 0.7, mojado: 0.7, rayos: 0.8 }) },
@@ -256,7 +257,7 @@ const s3: SceneDef = {
       id: 'cornisa', box: [-52, -298, 56, 18], routes: [A, B], drop: 6, far: 1, piedra: mix(C.pizarra, C.roca2, 0.45),
       height(x, z) {
         const n = nearAll([A, B], x, z); let g = sierra(n, x, z, n.route ? 1 : filoL(z, n.side), 16, 36);
-        if (n.route === 0) for (const [a, b] of GAPS) if (z < a + 0.6 && z > b - 0.6 && x > 3) g = Math.min(g, n.y - 15 * smooth(a + 0.6, a - 0.6, z) * smooth(b - 0.6, b + 0.6, z));
+        if (n.route === 0) for (const [a, b] of GAPS) if (z < a - 0.01 && z > b + 0.01 && x > 3) g = Math.min(g, n.y - 15);
         return g;
       },
       roof: (x, z) => va(x, z) ?? (x < 1 && nearAll([A, B], x, z).route === 1 ? vb(x, z) : null),
@@ -374,7 +375,11 @@ const s6: SceneDef = {
       tint: (x, z, _y, sl, n) => { const f = fbm(x * 0.08, z * 0.08, 3); return mix(mix(C.pizarra, C.pizarra2, clamp(0.5 + f)), C.piedraMojada, 0.85 * smooth(1.6, 0.4, n.d) * smooth(1.2, 0.6, sl)); },
       pools: [{ ...POOL6, y: 55.05, id: 'cumbre', mirror: 'sol' }],
       props(b) {
-        for (const [p, q] of LOSAS) for (let z = p - 1.4, i = 0; z > q + 0.6; z -= 2.75, i++) { const c = en(R, z), y = R.near(c[0], z).y; b.pad(c[0] + (i % 2 ? 0.55 : -0.55), z, 1.45, y + 0.1 + (i % 2) * 0.12, 'losa', i); }
+        // las del primer cruce casi se tocan; en el segundo hay que saltar de una a otra
+        LOSAS.forEach(([p, q], c) => {
+          for (const z of [p + 0.5, q - 0.6]) { const m = R.at(R.near(...en(R, z)).s); b.pad(m.x, z, 1.75, R.near(m.x, z).y + 0.05, 'losa', 40 + c); }
+          const n = c ? 3 : 6, l = p - q; for (let i = 0; i < n; i++) { const z = c ? p + 0.5 - (l + 1.1) * (i + 1) / (n + 1) : p - 0.4 - (l - 0.6) * (i + 0.72) / (n + 0.44), m = R.at(R.near(...en(R, z)).s), y = R.near(m.x, z).y; b.pad(m.x + (i % 2 ? 0.5 : -0.5), z, c ? 1.55 : 1.45, y + 0.1 + (i % 2) * 0.12, 'losa', i + c * 7); }
+        });
         formar(b, R, cumL, 14, -204, { dens: 1.25, no: (_x, z, r) => LOSAS.some(([p, q]) => z < p + 1 + r && z > q - 1 - r) });
         for (let i = 0; i < 13; i++) { const an = 0.5 + i / 13 * 6.283, d = 9.5 + b.r() * 3.5, x = Math.sin(an) * d, z = -222 + Math.cos(an) * d, h = 2 + b.r() * 5.5, n = R.near(x, z); if (n.d - n.w < h * 0.28 || z > -206) continue; b.add(i % 4 ? 'torre' : 'hongoPiedra', x, z, { s: h, r: b.r() * 6, v: i, y: asiento(b, x, z, h * 0.28) - h * 0.06 }); b.solid(x, z, h * 0.25); }
         b.scatter('roca', 60, 0.2, 24, { s: [0.5, 2.2], maxSlope: 4 });
@@ -404,7 +409,7 @@ const s7: SceneDef = {
   id: 'nubes', place: 'nube', veil: 'blanco', spawn: { x: 0, z: 4, yaw: 0, y: 2 },
   start: { psy: psy(1, 1, 0.8, 0.9, 0.62), env: env({ hora: 3.6, tormenta: 0.45, niebla: 0.72, viento: 0.1 }) },
   level() {
-    const R = new Route([[0, 14, 0, 5], [3, -14, 0.8, 4], [-4, -38, 3.4, 3.4], [-2, -62, 6.6, 3], [5, -86, 10.2, 2.8], [2, -108, 13.6, 2.7], [-3, -128, 16.8, 2.8], [0, -146, 18.4, 6], [0, -165, 18.6, 11.5], [0, -185, 18.2, 11], [0, -205, 17.8, 9], [0, -226, 16, 8]]);
+    const R = new Route([[0, 14, 0, 5], [3, -14, 0.8, 4], [-4, -38, 3.4, 3.4], [-2, -62, 6.6, 3], [5, -86, 10.2, 2.8], [2, -108, 13.6, 2.7], [-3, -128, 16.8, 2.6], [0, -144, 18.4, 4.4], [-1, -160, 18.6, 7.6], [1, -178, 18.3, 7.2], [0, -192, 18, 4.6], [0, -206, 17.8, 5.4], [0, -226, 16, 5]]);
     const isla = (x: number, z: number) => { const n = R.near(x, z); return smooth(-112, -130, z) * smooth(3.4, 0.8, n.d - n.w + fbm(x * 0.2, z * 0.2, 3) * 2.4) * smooth(-212, -200, z); };
     const L = lados([[20, -1, -1], [-230, -1, -1]]);
     return {

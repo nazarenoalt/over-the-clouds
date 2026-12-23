@@ -40,7 +40,7 @@ export class UI {
   touch() { $('tactil').classList.add('on'); }
   hud(hot: boolean, hint: string | null, touch: boolean) {
     this.mira.classList.toggle('on', hot); const k = hint ? hint + touch : ''; if (k === this.hint) return; this.hint = k; if (!hint) { this.ayuda.classList.remove('on'); return; }
-    this.ayuda.innerHTML = (touch ? { mover: [ICON.sens], tocar: [ICON.mano], ojos: [ICON.ojo] } : { mover: ['W', 'A', 'S', 'D'], tocar: ['E'], ojos: ['Q'] } as Record<string, string[]>)[hint as 'mover'].map(q => `<span class="tecla">${q}</span>`).join(''); this.ayuda.classList.add('on');
+    this.ayuda.innerHTML = (touch ? { mover: [ICON.sens], tocar: [ICON.mano], ojos: [ICON.ojo], saltar: [ICON.salto] } : { mover: ['W', 'A', 'S', 'D'], tocar: ['E'], ojos: ['Q'], saltar: [`<svg viewBox="0 0 64 32" style="width:64px" aria-label="Espacio"><path d="M8 13v8h48v-8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`] } as Record<string, string[]>)[hint].map(q => `<span class="tecla">${q}</span>`).join(''); this.ayuda.classList.add('on');
   }
 }
 export { $ };

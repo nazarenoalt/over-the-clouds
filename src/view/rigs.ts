@@ -48,6 +48,7 @@ export const bootGeo = (hex: number, dark: number, sole: number, cuero = true, f
 export const pairOf = (g: G, sep: number, open = 0.12) => merge([xf(g.clone(), { p: [-sep, 0, 0.02], r: [0, open, 0] }), xf(g.clone(), { p: [sep, 0, -0.03], r: [0, -open, 0] })]);
 
 // ───────── personas ─────────
+export const NIÑO: PersonOpts = { h: 1.25, coat: AMARILLO, boot: AMARILLO, leg: 0x3a4668, hood: true, kid: true }, ADULTO: PersonOpts = { h: 1.78, coat: 0xe6a91e, boot: CUERO, leg: 0x3a4668, hood: true, kid: false };
 export function person(o: PersonOpts, mat: THREE.Material): Rig {
   const k = o.h / 1.25, R = new Rig(mat), a = o.kid ? 0 : 1; // proporciones: cabeza grande si es chico
   const hip = lerp(0.5, 0.58, a) * k, sh = lerp(0.36, 0.335, a) * k, hd = lerp(0.115, 0.082, a) * k, w = lerp(1, 0.9, a) * k, leg = hip / 2, M: Medidas = { k, hip, sh, hd, w, leg };

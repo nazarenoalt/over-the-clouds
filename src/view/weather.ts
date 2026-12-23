@@ -41,9 +41,9 @@ export class Weather {
       void main(){ vUv=uv; vec3 B=vec3(90.,16.,90.); vec3 p=aR.xyz*B+vec3(uTime*(1.2+uWind*3.),0.,uTime*(.8+uWind*2.4)); p=mod(p-uCam,B)-B*.5+uCam; vec3 d=p-uCam; vR=length(d); vec3 f=normalize(vec3(d.x,0.,d.z)); vec3 s=vec3(-f.z,0.,f.x); float w=16.+aR.w*16.;
         vA=uJir*smoothstep(44.,30.,vR)*smoothstep(4.,13.,vR); vS=aR.w*37.; vec3 wp=p+s*position.x*w+vec3(0.,1.,0.)*position.y*w*.42; vP=wp; vWN=vec3(0,1,0); vPeri=.5; vAO=1.; vSeed=0.; gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`,
       `uniform float uTime,uStorm,uEyes; uniform vec3 uFogC,uNubeC,uNubeS,uSunC,uSunD,uCam; uniform float uSunI; varying vec2 vUv; varying float vA,vS,vR; varying vec3 vP; ${NOISE}
-      void main(){ vec2 q=vUv*vec2(3.2,1.5)+vS; float n=fbm3(q+uTime*.02); vec2 e=abs(vUv-.5)*2.; float m=n+.32-dot(e,e)*.75; vec3 c=vec3(0.); float a=0.; vec3 A=mix(uNubeC,uFogC,.5),B=mix(uNubeS,uFogC,.45);
+      void main(){ float cerca=smoothstep(3.,13.,length(vP-uCam)); if(cerca<.01) discard; vec2 q=vUv*vec2(3.2,1.5)+vS; float n=fbm3(q+uTime*.02); vec2 e=abs(vUv-.5)*2.; float m=n+.32-dot(e,e)*.75; vec3 c=vec3(0.); float a=0.; vec3 A=mix(uNubeC,uFogC,.5),B=mix(uNubeS,uFogC,.45);
         for(int i=0;i<3;i++){ float th=.36+float(i)*.10; float k=smoothstep(th,th+.02,m); vec3 l=mix(A,B,uStorm*.7+float(i)*.12)*(1.+.12*smoothstep(th+.06,th,m)); c=mix(c,l,k); a=mix(a,.34+float(i)*.12,k); }
-        gl_FragColor=vec4(c,a*vA*(1.-uEyes)); }`));
+        gl_FragColor=vec4(c,a*vA*cerca*(1.-uEyes)); }`));
     // hojas que vuelan con el viento
     const kite = new THREE.BufferGeometry(); kite.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.6, 0, -0.35, 0.1, 0, 0, -0.6, 0, 0, 0.6, 0, 0, -0.6, 0, 0.35, 0.1, 0], 3));
     this.debris = new THREE.Mesh(inst(kite, 150, 23), mat(`attribute vec4 aR; varying float vA,vS; ${VERT_HEAD} void main(){ vec3 B=vec3(34.,12.,34.); float sp=(uWind-.25)*9.; vec3 p=aR.xyz*B+vec3(uTime*sp,-uTime*(.5+aR.w),uTime*sp*.8)+vec3(sin(uTime*1.3+aR.x*30.),sin(uTime*1.9+aR.y*30.)*1.2,cos(uTime*1.1+aR.z*30.)); p=mod(p-uCam,B)-B*.5+uCam+vec3(0.,3.,0.); vec3 d=p-uCam; vR=length(d);

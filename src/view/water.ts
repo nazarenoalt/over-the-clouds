@@ -69,7 +69,7 @@ export function poolMesh(p: Pool, big: boolean): PoolView {
 /** Reflejo plano: dibuja el mundo desde abajo del agua (con el cielo que le toque a ese charco). */
 export class Mirror {
   cam = new THREE.PerspectiveCamera(); rt: THREE.WebGLRenderTarget; tex = new THREE.Matrix4();
-  constructor(size = 512) { this.rt = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, samples: 0 }); this.cam.layers.set(0); this.cam.layers.enable(2); }
+  constructor(size = 512) { this.rt = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, samples: 4 }); this.cam.layers.set(0); this.cam.layers.enable(2); }
   resize(w: number, h: number) { if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h); }
   aim(camera: THREE.PerspectiveCamera, y: number) {
     const c = this.cam; camera.updateMatrixWorld(); const m = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * y, 0, 0, 1, 0, 0, 0, 0, 1);

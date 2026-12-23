@@ -62,9 +62,11 @@ export class Game {
   boltT = 8; grav = 1;
   /** velocidad vertical impuesta (caer al charco, volar con la cometa) */
   carry = 0;
-  private safe = { x: 0, y: 0, z: 0 }; private lift: null | { t: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number } = null;
-  falls = 0; private borde = 0; private best = 1e9; private stuck = 0; pulling = 0; ghost = 0;
-  private jumpBuf = 0; private coyote = 0; private touchBuf = 0;
+  private safe = { x: 0, y: 0, z: 0 }; private lift: null | { t: number; dur: number; alto: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number } = null;
+  /** 0..1 mientras trepa un borde con las manos */
+  trepa = 0; private contra = 0;
+  falls = 0; private tiron = 0; private borde = 0; private best = 1e9; private stuck = 0; pulling = 0; ghost = 0;
+  private jumpWas = false; private jumpBuf = 0; private coyote = 0; private touchBuf = 0;
 
   constructor(seed = 1, start = 0, public onLevel?: (g: Game) => void, flags: Record<string, number> = {}) {
     this.rng = rng(seed);
@@ -98,7 +100,7 @@ export class Game {
   get beat() { return this.beats[this.bi]; }
   private next() {
     if (this.bi >= 0) this.beat.exit?.(this);
-    this.bi++; this.bt = 0; this.best = 1e9; this.stuck = 0; this.hint = null;
+    this.bi++; this.bt = 0; this.best = 1e9; this.stuck = 0; this.tiron = 0; this.hint = null;
     if (this.bi >= this.beats.length) { this.bi = this.beats.length - 1; this.leaving = true; this.emit('salir'); return; }
     const b = this.beat;
     if (b.psy) Object.assign(this.psyT, b.psy);
@@ -200,11 +202,12 @@ export class Game {
     const p = this.p, L = this.level;
     p.yaw += inp.dyaw; p.pitch = clamp(p.pitch + inp.dpitch, -1.45, 1.45);
 
-    if (this.lift) { // una ráfaga lo levanta y lo devuelve a tierra firme
-      const l = this.lift; l.t += dt / 2.4; const u = smooth(0, 1, l.t);
-      p.x = lerp(l.x0, l.x1, u); p.z = lerp(l.z0, l.z1, u); p.y = lerp(l.y0, l.y1, u) + Math.sin(u * Math.PI) * 5;
+    if (this.lift) { // una ráfaga lo levanta y lo devuelve a tierra firme, o trepa un borde con las manos
+      const l = this.lift, sube = l.alto < 1; l.t += dt / l.dur; const u = smooth(0, 1, l.t), h = sube ? smooth(0, 0.7, l.t) : u, d = sube ? smooth(0.3, 1, l.t) : u;
+      p.x = lerp(l.x0, l.x1, d); p.z = lerp(l.z0, l.z1, d); p.y = lerp(l.y0, l.y1, h) + Math.sin(u * Math.PI) * l.alto;
+      this.trepa = sube ? Math.sin(Math.min(1, l.t) * Math.PI) : 0;
       p.vx = p.vy = p.vz = 0; p.ground = false;
-      if (l.t >= 1) { this.lift = null; p.ground = true; this.emit('caer', { v: 0.3 }); }
+      if (l.t >= 1) { this.lift = null; this.trepa = 0; p.ground = true; p.y = this.level.floor(p.x, p.z, p.y + 0.3); this.emit('caer', { v: sube ? 0.12 : 0.3 }); }
       return;
     }
 
@@ -223,7 +226,9 @@ export class Game {
     const b = this.beat, goal = b?.goal; let pull = 0;
     if (goal && !this.leaving && this.sit < 0.5 && b.pull !== false && this.eyes < 0.5) {
       pull = smooth(10, 16, this.idle);
-      if (this.stuck > 28) pull = Math.max(pull, smooth(28, 40, this.stuck));
+      // a quien da vueltas sin avanzar le da un tirón largo, pero sin sacarle el control del todo
+      if (this.stuck > 24 && this.tiron <= 0) this.tiron = 11;
+      if (this.tiron > 0) { this.tiron -= dt; pull = Math.max(pull, moving ? lerp(0.62, 1, smooth(36, 48, this.stuck)) : 0.9); }
     }
     this.pulling = ease(this.pulling, pull, 1.5, dt);
     if (this.pulling > 0.05 && goal) {
@@ -243,7 +248,7 @@ export class Game {
     p.vx = ease(p.vx, wx, acc, dt); p.vz = ease(p.vz, wz, acc, dt);
 
     // salto; con la cometa en la mano y viento, se flota
-    this.jumpBuf = inp.jump ? 0.16 : this.jumpBuf - dt; this.coyote = p.ground ? 0.14 : this.coyote - dt;
+    this.jumpBuf = inp.jump && !this.jumpWas ? 0.16 : this.jumpBuf - dt; this.jumpWas = inp.jump; this.coyote = p.ground ? 0.14 : this.coyote - dt;
     const holds = this.kite.state === 'mano', wind = holds && p.shelter < 0.5 ? clamp(this.env.viento) : 0;
     if (this.jumpBuf > 0 && this.coyote > 0 && this.sit < 0.5) {
       p.vy = 4.7 + wind * 0.9; p.ground = false; this.jumpBuf = this.coyote = 0; this.emit('saltar', { v: wind });
@@ -269,9 +274,12 @@ export class Game {
     if (dx || dz) {
       if (!tryMove(p.x + dx, p.z + dz)) {
         const a = tryMove(p.x + dx, p.z), c = tryMove(p.x, p.z + dz);
+        this.contra += dt; if (this.contra > (p.ground ? 0.18 : 0.04) && this.trepar(wx, wz)) return;
         if (!a) p.vx *= 0.3; if (!c) p.vz *= 0.3;
-      }
+      } else this.contra = 0;
     }
+    // si un salto queda corto, se agarra del borde y sube
+    if (!p.ground && p.vy < -0.5 && moving && this.trepar(wx, wz)) return;
     if (!this.ghost) for (const s of L.solids) {
       const ex = p.x - s.x, ez = p.z - s.z, rr = s.r + 0.3, d2 = ex * ex + ez * ez;
       if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); p.x += ex / d * (rr - d); p.z += ez / d * (rr - d); }
@@ -284,7 +292,10 @@ export class Game {
     } else {
       p.y += p.vy * dt;
       const r = L.roofAt(p.x, p.z); if (r !== null && p.y + 1.3 > r) { p.y = Math.min(p.y, Math.max(fl, r - 1.3)); p.vy = Math.min(p.vy, 0); }
-      if (p.y <= fl && (vY === undefined || fl > vY)) { p.y = fl; p.ground = true; p.land = clamp(-p.vy / 9); this.emit('caer', { v: p.land }); p.vy = 0; p.air = 0; }
+      if (p.y <= fl && L.ground(p.x, p.z) > fl - 0.02 && L.slope(p.x, p.z) > 2.2) { // sobre una pared no hay dónde pararse: resbala
+        const e = 0.5, gx = L.ground(p.x + e, p.z) - L.ground(p.x - e, p.z), gz = L.ground(p.x, p.z + e) - L.ground(p.x, p.z - e), gl = Math.hypot(gx, gz) || 1;
+        p.y = fl; p.vy = Math.max(p.vy, -6); p.x -= gx / gl * 1.6 * dt; p.z -= gz / gl * 1.6 * dt; p.vx = ease(p.vx, 0, 6, dt); p.vz = ease(p.vz, 0, 6, dt);
+      } else if (p.y <= fl && (vY === undefined || fl > vY)) { p.y = fl; p.ground = true; p.land = clamp(-p.vy / 9); this.emit('caer', { v: p.land }); p.vy = 0; p.air = 0; }
     }
     if (p.ground) {
       if (nr.d < nr.w * 0.95 && Math.abs(fl - nr.y) < 2.5) this.safe = { x: p.x, y: fl, z: p.z };
@@ -307,8 +318,19 @@ export class Game {
     }
   }
 
+  /** un borde del sendero, hasta la altura del pecho, se trepa solo */
+  private trepar(wx: number, wz: number) {
+    const p = this.p, L = this.level, w = Math.hypot(wx, wz); if (w < 0.6 || this.sit > 0.5 || p.vy > 1.5) return false;
+    for (const k of [0.6, 1, 1.4]) {
+      const x = p.x + wx / w * k, z = p.z + wz / w * k, f = L.floor(x, z, p.y + 1.05), up = f - p.y; if (up < 0.15 || up > (p.ground ? 1.3 : 1.55)) continue;
+      const n = L.near(x, z), g = L.floor(x + wx / w * 0.5, z + wz / w * 0.5, f + 0.5); if (n.d > n.w + 0.3 || Math.abs(g - f) > 0.65) continue;
+      const r = L.roofAt(x, z); if (r !== null && r - f < 1.4) continue;
+      this.contra = 0; this.lift = { t: 0, dur: 0.34 + up * 0.22, alto: 0.06, x0: p.x, y0: p.y, z0: p.z, x1: x, y1: f, z1: z }; this.emit('trepar', { v: up }); return true;
+    }
+    return false;
+  }
   private liftTo(x: number, z: number) {
-    const p = this.p; this.lift = { t: 0, x0: p.x, y0: p.y, z0: p.z, x1: x, y1: this.level.floor(x, z), z1: z }; this.emit('rafaga');
+    const p = this.p; this.lift = { t: 0, dur: 2.4, alto: 5, x0: p.x, y0: p.y, z0: p.z, x1: x, y1: this.level.floor(x, z), z1: z }; this.emit('rafaga');
   }
   /** una ráfaga lo cruza hasta el próximo suelo firme */
   private carryOver() {

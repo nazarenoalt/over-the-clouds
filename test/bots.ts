@@ -4,6 +4,7 @@ import { Game, NOTHING, type Input } from '../src/sim/game';
 export type Bot = (g: Game, dt: number) => Input;
 /** bot que camina hacia donde tira la cometa y toca lo que hace falta */
 export function walker(o: { run?: number; end?: 'botas' | 'fuego' | 'lluvia'; suelta?: boolean; tunel?: boolean; slow?: number; look?: boolean } = {}): Bot {
+  let was = false; const suelta = (i: Input, ground: boolean) => { if (ground && was) i.jump = false; was = i.jump; return i; };
   return (g) => {
     const i: Input = { ...NOTHING }, b = g.beat, p = g.p;
     if (g.sit > 0.5 || g.leaving) return i;
@@ -28,7 +29,7 @@ export function walker(o: { run?: number; end?: 'botas' | 'fuego' | 'lluvia'; su
     if (i.mz && (ah < p.y - 1.2 || g.level.waterAt(ax, az) !== null && ah < p.y + 1)) i.jump = true;
     if (!p.ground) i.jump = true;
     if (target && g.hot && b.want && g.hot.id.startsWith(b.want)) i.touch = true;
-    return i;
+    return suelta(i, p.ground);
   };
 }
 /** dedos al azar: cambia de idea todo el tiempo */
