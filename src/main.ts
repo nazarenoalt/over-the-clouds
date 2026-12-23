@@ -4,6 +4,7 @@ import { Controls } from './input';
 import { Quality } from './quality';
 import { UI, $ } from './ui';
 import { View, type Ajustes, CAL_MAX } from './view/view';
+import { poseFox, posePerson } from './view/rigs';
 import { Sonido } from './audio/audio';
 
 const KEY = 'aguacielo', q = new URLSearchParams(location.search), foto = q.has('foto');
@@ -43,7 +44,7 @@ function tick(now: number) {
 // Modo foto: la prueba automática maneja el tiempo desde afuera.
 if (foto) {
   view.q = { ...CAL_MAX }; ui.showMenu(false); (window as any).__ag = {
-    SCENES: SCENES.map(s => s.id), view, aj, get g() { return g; }, NOTHING, ui, ctl,
+    SCENES: SCENES.map(s => s.id), view, aj, get g() { return g; }, NOTHING, ui, ctl, posePerson, poseFox,
     start(i: number, flags = {}, seed = 5) { g = new Game(seed, i, x => view.loadLevel(x), flags); drain(); }, step(dt: number, inp: any) { g.step(dt, { ...NOTHING, ...inp }); drain(); }, draw(dt = 1 / 30) { view.frame(dt, g, aj); },
   };
 } else requestAnimationFrame(t => { last = t; tick(t); });

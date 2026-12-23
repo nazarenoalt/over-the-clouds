@@ -99,6 +99,9 @@ attribute float aAO;
 #ifdef HOJA
 attribute vec3 aC;
 #endif
+#ifdef CUERPO
+attribute float aPapel; varying vec3 vL,vLN; varying float vPap;
+#endif
 ${NOISE}
 vec3 deforma(vec3 p, vec3 n){
   vec3 d=p-uCam; float r=length(d.xz);
@@ -124,6 +127,9 @@ varying vec3 vP; varying vec3 vWN; varying float vPeri; varying float vAO; varyi
 #ifdef PASTO
 varying vec4 vTin;
 #endif
+#ifdef CUERPO
+varying vec3 vL,vLN; varying float vPap;
+#endif
 uniform float uPaso; uniform float uCara;
 ${NOISE}
 ${SKY}
@@ -135,14 +141,14 @@ vec4 rombo(vec2 p){ vec2 r=vec2(p.x+p.y*.66,p.x-p.y*.66); vec2 id=floor(r),f=fra
 vec3 tintaInterior(float h){ return mix(mix(vec3(.10,.16,.55),vec3(.06,.55,.60),h),vec3(1.,.42,.16),smoothstep(.72,1.,h)); }
 `;
 
-export type Kind = 'terreno' | 'cosa' | 'hoja' | 'pasto' | 'madera' | 'roca';
+export type Kind = 'cuerpo' | 'terreno' | 'cosa' | 'hoja' | 'pasto' | 'madera' | 'roca';
 export interface MatOpts { kind: Kind; color?: number; vertexColors?: boolean; ao?: boolean; paso?: number; side?: THREE.Side; glow?: number; cara?: boolean; paint?: THREE.Texture; map?: THREE.Texture; alphaTest?: number; far?: boolean; head?: string; begin?: string; uniforms?: Record<string, THREE.IUniform>; key?: string }
 
 export function paper(o: MatOpts): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: o.color ?? 0xffffff, vertexColors: !!o.vertexColors, side: o.side ?? THREE.FrontSide, map: o.map ?? null, alphaTest: o.alphaTest ?? 0 });
   const uPaso = { value: o.paso ?? 1 }, uCara = { value: o.cara ? 1 : 0 }, uGlow = { value: o.glow ?? 0 };
   m.userData.uGlow = uGlow; m.userData.uCara = uCara;
-  const D = `${o.ao ? '#define TIENE_AO\n' : ''}${o.kind === 'hoja' ? '#define HOJA\n' : ''}${o.kind === 'pasto' ? '#define PASTO\n' : ''}${o.kind === 'terreno' || o.kind === 'roca' ? '#define CURVAS\n' : ''}${o.kind === 'terreno' ? '#define SUELO\n' : ''}${o.kind === 'madera' ? '#define VETA\n' : ''}${o.cara ? '#define CARA\n' : ''}${o.far ? '#define LEJOS\n' : ''}`;
+  const D = `${o.ao ? '#define TIENE_AO\n' : ''}${o.kind === 'hoja' ? '#define HOJA\n' : ''}${o.kind === 'pasto' ? '#define PASTO\n' : ''}${o.kind === 'terreno' || o.kind === 'roca' ? '#define CURVAS\n' : ''}${o.kind === 'terreno' ? '#define SUELO\n' : ''}${o.kind === 'madera' ? '#define VETA\n' : ''}${o.cara ? '#define CARA\n' : ''}${o.kind === 'cuerpo' ? '#define CUERPO\n' : ''}${o.far ? '#define LEJOS\n' : ''}`;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uPaso, uCara, uGlow }, o.uniforms ?? {});
     if (o.head) s.vertexShader = s.vertexShader.replace('void main() {', o.head + '\nvoid main() {');
@@ -172,6 +178,9 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         #ifdef PASTO
           vAO=vTin.a;
         #endif
+        #ifdef CUERPO
+          vL=position; vLN=normal; vPap=aPapel;
+        #endif
         #ifdef TIENE_AO
           vAO=aAO;
         #endif
@@ -180,7 +189,12 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow;\n' + D + FRAG_HEAD)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
         vec3 N=normalize(vWN); vec3 V=normalize(uCam-vP); float pr=vPeri; float fz=clamp(vR/90.,0.,1.);
-        vec2 pl=plano(vP,N); float bri=0.; vec3 capas=vec3(1.); float lineaI=0.; float tinteI=.3;
+        #ifdef CUERPO
+          vec3 qL=vL*uPaso; vec2 pl=plano(qL*.3,normalize(vLN)); float pap=mix(vPap,1.,clamp(uFluye*1.1-.3,0.,.75));
+        #else
+          vec2 pl=plano(vP,N);
+        #endif
+        float bri=0.; vec3 capas=vec3(1.); float lineaI=0.; float tinteI=.3;
         #ifdef CURVAS
           float hh=vP.y*uPaso+(fbm3(vP.xz*.11)-.4)*1.5+(vn(vP.xz*1.9+vP.y*.7)-.5)*.16+(vn(vP.xz*7.+vP.y*3.)-.5)*.05*(1.-fz);
           hh+=uFluye*(.30+pr)*(uTime*.13+1.1*vn(vP.xz*.07+uTime*.035));
@@ -198,6 +212,10 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
             float ojo=smoothstep(.62,.18,de); hv=mix(hv,de*11.-uTime*.25*uFluye,ojo*(.55+.45*cara)); float pup=smoothstep(.17,.09,de)*cara+.5*smoothstep(.10,.05,de);
             float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.3;
             capas=vec3(hoja(hv*.5-sp,aw*.5),hoja(hv*.5,aw*.5),hoja(hv*.5+sp,aw*.5)); lineaI=(1.-smoothstep(0.,max(.08,aw*2.),fract(hv*.5)))*(1.-smoothstep(.4,1.,aw)); tinteI=.55+.4*cara; diffuseColor.rgb*=1.-.75*pup; capas+=.5*cara*smoothstep(.05,.03,length(vec2(abs(da)-.40,fy*2.1+.05)));
+          #elif defined(CUERPO)
+            // el papel va pegado al cuerpo: se mueve con él, y en la piel casi no se nota
+            float hv=qL.y*1.3+vn(pl*2.3)*1.6+vn(pl*9.)*.2+uFluye*(.3+pr)*uTime*.18; float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.22;
+            capas=mix(vec3(1.),vec3(hoja(hv-sp,aw),hoja(hv,aw),hoja(hv+sp,aw)),.5*pap); lineaI=(1.-smoothstep(0.,max(.06,aw*2.),fract(hv)))*.8*(1.-smoothstep(.4,1.,aw)); tinteI=.8;
           #else
             float hv=(vP.y*1.3+vn(pl*2.3)*.9+vn(pl*9.)*.12)*uPaso+uFluye*(.3+pr)*uTime*.18; float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.22;
             capas=mix(vec3(1.),vec3(hoja(hv-sp,aw),hoja(hv,aw),hoja(hv+sp,aw)),.55); lineaI=(1.-smoothstep(0.,max(.06,aw*2.),fract(hv)))*.8*(1.-smoothstep(.4,1.,aw)); tinteI=h11(floor(hv)+1.);
@@ -227,6 +245,9 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         vec3 baseC=diffuseColor.rgb;
         #if defined(HOJA) || defined(PASTO)
           outgoingLight+=baseC*uSunC*uSunI*(.10+.34*pow(max(dot(-V,uSunD),0.),4.));
+        #endif
+        #ifdef CUERPO
+          { float ri=pow(1.-max(dot(N,V),0.),2.5); outgoingLight+=baseC*(uSunC*uSunI*(.5*clamp(dot(N,uSunD)*.6+.5,0.,1.))+skyBase(vec3(N.x,abs(N.y),N.z))*.3)*ri; }
         #endif
         outgoingLight*=vAO;
         for(int i=0;i<${LUCES};i++){ vec3 L=uLuz[i].xyz-vP; float d2=dot(L,L); float r=uLuz[i].w; float at=pow(clamp(1.-d2/(r*r),0.,1.),2.)/(1.+d2*.16);

@@ -8,7 +8,7 @@ import { embers, flame, Painting, smoke, Thread, waterfall } from './fx';
 import { rock, tint, xf } from './geo';
 import { LUCES, paper, PULSOS, U } from './materials';
 import { Post } from './post';
-import { AMARILLO, bootGeo, bowGeo, branch, charMat, CUERO, cup, firepit, fox, hand, kiteRig, log, pairOf, person, poseFox, posePerson, stump, type Rig } from './rigs';
+import { AMARILLO, bootGeo, bowGeo, branch, charMat, CUERO, cup, firepit, fox, hand, handMat, kiteRig, log, pairOf, person, poseFox, posePerson, stump, type Rig } from './rigs';
 import { applySky, makeSky, type Light } from './sky';
 import { buildTerrain, type TerrainView } from './terrain';
 import { Mirror, poolMesh, RINGS, streamMesh, uRing, type PoolView } from './water';
@@ -29,16 +29,16 @@ export class View {
   foxR: Rig; foxMat = charMat(); kidR: Rig; adR: Rig; hands = { kid: { reel: null! as THREE.Mesh, open: null! as THREE.Mesh, left: null! as THREE.Mesh }, adult: { reel: null! as THREE.Mesh, open: null! as THREE.Mesh, left: null! as THREE.Mesh } }; feet: THREE.Mesh[] = []; feetA: THREE.Mesh[] = [];
   paintings: Painting[] = []; anims: ((g: Game, dt: number, t: number) => void)[] = []; private frameN = 0; private reach = 0; private reachT = 0; private roll = 0; private sway = V(); private lastYaw = 0; private ringI = 0; private pulseI = 0; private deep = 0; t = 0; size = { w: 1, h: 1, dpr: 1 }; private envM: Env | null = null; private foxPh = 0; private photo = false; private shadowD = 0; private kq = new THREE.Quaternion(); fx = V(); fz = V(); fy = V();
   constructor(canvas: HTMLCanvasElement, o: { samples?: number; preserve?: boolean } = {}) {
-    this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.preserve }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.shadowMap.autoUpdate = false; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = true;
+    this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.preserve }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = true;
     this.post = new Post(o.samples ?? 4); this.cam.rotation.order = 'YXZ'; this.cam.layers.set(0); this.cam.layers.enable(1); const sc = this.sun.shadow.camera; sc.left = sc.bottom = -34; sc.right = sc.top = 34; sc.near = 1; sc.far = 190; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 2;
     for (const l of [this.sun, this.hemi]) { l.layers.enableAll(); } this.scene.add(this.sun, this.sun.target, this.hemi, this.sky, this.weather.group, this.fig.mesh, this.fig.mirror, this.grass.mesh, this.thread.mesh, this.level);
     this.sky.layers.enableAll();
     // la cometa, su cola y su estela
     this.kite = kiteRig(this.kiteMat); this.scene.add(this.kite.root); this.tail = new THREE.InstancedMesh(bowGeo(), this.kiteMat, 11); this.tail.frustumCulled = false; const c = new THREE.Color(); for (let i = 0; i < 11; i++) { this.tp.push(V()); this.tail.setColorAt(i, c.setHex(i % 2 ? 0xf6e6c4 : 0xe23c28)); } this.scene.add(this.tail);
     const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.62, 0, -0.52, 0.16, 0, 0, -0.78, 0, 0, 0.62, 0, 0, -0.78, 0, 0.52, 0.16, 0], 3)); this.echo = new THREE.InstancedMesh(eg, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 14); this.echo.frustumCulled = false; this.echo.renderOrder = 5; for (let i = 0; i < 14; i++) { this.hist.push(new THREE.Matrix4()); this.echo.setColorAt(i, c.setHex(0)); } this.scene.add(this.echo);
-    this.foxR = fox(this.foxMat); this.foxR.root.scale.setScalar(0.92); this.scene.add(this.foxR.root); const cm = charMat();
+    this.foxR = fox(this.foxMat); this.foxR.root.scale.setScalar(0.92); this.scene.add(this.foxR.root); const cm = charMat(), hm = handMat();
     this.kidR = person({ h: 1.25, coat: AMARILLO, boot: AMARILLO, leg: 0x3a4668, hood: true, kid: true }, cm).layer(2); this.adR = person({ h: 1.78, coat: 0xe6a91e, boot: CUERO, leg: 0x3a4668, hood: true, kid: false }, cm).layer(2); this.scene.add(this.kidR.root, this.adR.root);
-    for (const [k, coat] of [['kid', AMARILLO], ['adult', 0xe6a91e]] as const) for (const n of ['reel', 'open', 'left'] as const) { const m = new THREE.Mesh(hand(coat, n === 'reel'), cm); m.layers.set(1); m.frustumCulled = false; m.visible = false; if (n === 'left') m.scale.x = -1; this.cam.add(m); this.hands[k][n] = m; } this.scene.add(this.cam);
+    for (const [k, coat] of [['kid', AMARILLO], ['adult', 0xe6a91e]] as const) for (const n of ['reel', 'open', 'left'] as const) { const m = new THREE.Mesh(hand(coat, n === 'reel', k === 'kid'), hm); m.layers.set(1); m.frustumCulled = false; m.visible = false; if (n === 'left') m.scale.x = -1; this.cam.add(m); this.hands[k][n] = m; } this.scene.add(this.cam);
     const bk = bootGeo(AMARILLO, 0xd99a12, 0xe8dcc0, false), ba = bootGeo(CUERO, 0x5a3420, 0x2e211e, true); for (const [arr, g, s] of [[this.feet, bk, 0.72], [this.feetA, ba, 1.05]] as const) for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(g, cm); m.scale.setScalar(s); m.layers.set(1); this.scene.add(m); arr.push(m); }
   }
 

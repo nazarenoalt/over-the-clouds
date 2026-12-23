@@ -1,7 +1,10 @@
 import * as THREE from 'three';
-import { clamp, lerp, noise, rng, smooth } from '../core/math';
-import { ball, curve, merge, rock, tint, tube, xf, type G } from './geo';
+import { clamp, lerp, rng, smooth } from '../core/math';
+import { AMARILLO, CUERO, mallaBota, mallaMano, mallaPersona, mallaZorro, PIEL, ROJO, type Medidas, type PersonOpts } from './cuerpos';
+import type { Malla } from './forma';
+import { curve, merge, rock, tint, tube, xf, type G } from './geo';
 import { paper } from './materials';
+export { AMARILLO, CUERO, PIEL, ROJO };
 
 /**
  * Cuerpos articulados. Los mismos datos sirven para la figura sólida y para la de puntos de luz.
@@ -12,69 +15,45 @@ export class Rig {
   constructor(public mat: THREE.Material) { this.j.root = this.root; }
   joint(name: string, parent: string, x: number, y: number, z: number) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.name = name; o.userData.p = o.position.clone(); this.j[parent].add(o); this.j[name] = o; return this; }
   skin(name: string, ...gs: G[]) { const g = merge(gs); this.parts.push({ j: name, g }); const m = new THREE.Mesh(g, this.mat); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; this.j[name].add(m); this.meshes.push(m); return this; }
+  /** una sola piel lisa que se dobla en las articulaciones. `abrir` deja el cuerpo en la pose de esculpir */
+  esculpir(abrir: () => void, f: (marco: (j: string) => THREE.Matrix4) => Malla) {
+    abrir(); this.root.updateMatrixWorld(true); const B: Record<string, THREE.Matrix4> = {}; for (const n in this.j) B[n] = this.j[n].matrixWorld.clone();
+    const g = f(n => B[n]), inv = g.joints.map(n => B[n].clone().invert()), m = new THREE.SkinnedMesh(g.geo, this.mat); m.bind(new THREE.Skeleton(g.joints.map(n => this.j[n] as THREE.Bone), inv), new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.root.add(m); this.meshes.push(m);
+    this.pieles.push({ g, inv }); for (const n in this.j) if (n !== 'root') this.j[n].rotation.set(0, 0, 0); return this;
+  }
+  pieles: { g: Malla; inv: THREE.Matrix4[] }[] = [];
   layer(n: number) { for (const m of this.meshes) { m.layers.set(n); } return this; }
   /** puntos repartidos por la superficie, en coordenadas de cada articulación */
   sample(n: number, seed = 1) {
-    const r = rng(seed), names: string[] = [], pos = new Float32Array(n * 3), jt = new Uint8Array(n), hue = new Float32Array(n), tris: { k: number; g: G; i: number }[] = [], cum: number[] = []; let sum = 0;
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-    for (const p of this.parts) { let k = names.indexOf(p.j); if (k < 0) k = names.push(p.j) - 1; const q = p.g.attributes.position; for (let i = 0; i < q.count; i += 3) { a.fromBufferAttribute(q, i); b.fromBufferAttribute(q, i + 1).sub(a); c.fromBufferAttribute(q, i + 2).sub(a); sum += b.cross(c).length(); cum.push(sum); tris.push({ k, g: p.g, i }); } }
+    const r = rng(seed), names: string[] = [], pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), jt = new Uint8Array(n), hue = new Float32Array(n), F: { g: G; piel: { g: Malla; inv: THREE.Matrix4[] } | null; j: string }[] = [], cum: number[] = [], tr: number[] = []; let sum = 0;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), id = (j: string) => { let k = names.indexOf(j); if (k < 0) k = names.push(j) - 1; return k; };
+    for (const p of this.parts) F.push({ g: p.g, piel: null, j: p.j }); for (const p of this.pieles) F.push({ g: p.g.geo, piel: p, j: '' });
+    F.forEach(({ g }, q) => { const P = g.attributes.position, ix = g.index?.array, m = ix ? ix.length : P.count; for (let i = 0; i < m; i += 3) { const A = ix ? ix[i] : i, B = ix ? ix[i + 1] : i + 1, C = ix ? ix[i + 2] : i + 2; a.fromBufferAttribute(P, A); b.fromBufferAttribute(P, B).sub(a); c.fromBufferAttribute(P, C).sub(a); sum += b.cross(c).length(); cum.push(sum); tr.push(q, A, B, C); } });
     for (let i = 0; i < n; i++) {
       const v = r() * sum; let lo = 0, hi = cum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < v) lo = m + 1; else hi = m; }
-      const t = tris[lo], q = t.g.attributes.position, cl = t.g.attributes.color; let u = r(), w = r(); if (u + w > 1) { u = 1 - u; w = 1 - w; }
-      a.fromBufferAttribute(q, t.i); b.fromBufferAttribute(q, t.i + 1); c.fromBufferAttribute(q, t.i + 2); a.multiplyScalar(1 - u - w).addScaledVector(b, u).addScaledVector(c, w);
-      pos[i * 3] = a.x; pos[i * 3 + 1] = a.y; pos[i * 3 + 2] = a.z; jt[i] = t.k; const R = cl.getX(t.i), B = cl.getZ(t.i); hue[i] = clamp(0.5 + (R - B) * 0.9);
+      const [q, A, B, C] = tr.slice(lo * 4, lo * 4 + 4), { g, piel, j } = F[q], P = g.attributes.position, N = g.attributes.normal, cl = g.attributes.color; let u = r(), w = r(); if (u + w > 1) { u = 1 - u; w = 1 - w; }
+      a.fromBufferAttribute(P, A).multiplyScalar(1 - u - w).addScaledVector(b.fromBufferAttribute(P, B), u).addScaledVector(c.fromBufferAttribute(P, C), w); b.fromBufferAttribute(N, A);
+      if (piel) { const k = g.attributes.skinIndex.getX(A); a.applyMatrix4(piel.inv[k]); b.transformDirection(piel.inv[k]); jt[i] = id(piel.g.joints[k]); } else jt[i] = id(j);
+      pos.set([a.x, a.y, a.z], i * 3); nor.set([b.x, b.y, b.z], i * 3); hue[i] = clamp(0.5 + (cl.getX(A) - cl.getZ(A)) * 0.9);
     }
-    return { pos, jt, hue, joints: names.map(k => this.j[k]) };
+    return { pos, nor, jt, hue, joints: names.map(k => this.j[k]) };
   }
 }
 export type Sample = ReturnType<Rig['sample']>;
 const V = (x: number, y: number) => new THREE.Vector2(x, y);
 const lathe = (pts: [number, number][], seg = 16) => new THREE.LatheGeometry(pts.map(p => V(p[0], p[1])), seg);
 const cyl = (a: number, b: number, h: number, seg = 10) => new THREE.CylinderGeometry(a, b, h, seg, 2);
-export const AMARILLO = 0xf6b81c, ROJO = 0xe23c28, PIEL = 0xc08a63, CUERO = 0x7a4a2e;
-
-// ───────── botas ─────────
-/** una bota alta, apoyada en y=0, punta hacia -z */
-export function bootGeo(hex: number, dark: number, sole: number, laces = true, d = 1): G {
-  const S = 20, rows: { y: number; z: number; rx: number; rz: number }[] = [];
-  for (let i = 0; i <= 12; i++) { const t = i / 12; rows.push({ y: 0.36 - t * 0.24, z: 0.045 - t * 0.012, rx: 0.079 - 0.014 * Math.sin(t * 2.6) + (i < 2 ? 0.007 : 0), rz: 0.088 - 0.012 * Math.sin(t * 2.6) + (i < 2 ? 0.007 : 0) }); }
-  const pos: number[] = [], idx: number[] = [], shaft = rows.length;
-  rows.forEach(r => { for (let k = 0; k < S; k++) { const a = k / S * 6.28318; pos.push(Math.sin(a) * r.rx, r.y, r.z + Math.cos(a) * r.rz); } });
-  // el pie: la caña dobla hacia la punta
-  for (let i = 1; i <= 12; i++) { const t = i / 12, z = 0.033 - t * 0.2, w = 0.066 + 0.02 * Math.sin(t * 2.7) - 0.045 * t ** 5, h = lerp(0.12, 0.062, smooth(0, 0.8, t)) - 0.045 * t ** 6; for (let k = 0; k < S; k++) { const a = k / S * 6.28318, up = Math.cos(a); pos.push(Math.sin(a) * w, lerp(0.03 + h * 0.5 + up * (h * 0.5 + 0.02), 0.03, 0), z + (1 - t) * 0.05 * -up * 0.6 + (up > 0 ? 0.03 * (1 - t) : 0.03 * (1 - t))); } }
-  const R = shaft + 12; for (let i = 0; i < R - 1; i++) for (let k = 0; k < S; k++) { const a = i * S + k, b = i * S + (k + 1) % S; idx.push(a, b, a + S, b, b + S, a + S); }
-  const c = pos.length / 3; pos.push(0, 0.05, -0.172); for (let k = 0; k < S; k++) idx.push((R - 1) * S + k, (R - 1) * S + (k + 1) % S, c);
-  let g: G = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const parts = [tint(g, hex, (x, y, z) => 0.82 + 0.3 * smooth(0.02, 0.3, y) + 0.1 * noise(x * 30, y * 20 + z * 20))];
-  const heel = ball(0.074, 0.075, 0.075, d + 1); xf(heel, { p: [0, 0.075, 0.045] }); parts.push(tint(heel, hex, () => 0.8));
-  const sh = new THREE.Shape(); sh.absellipse(0, 0, 0.081, 0.15, 0, 6.283, false, 0); const so = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1, curveSegments: 14 }); xf(so, { r: [-Math.PI / 2, 0, 0], p: [0, 0.003, -0.045] }); parts.push(tint(so, sole));
-  parts.push(tint(xf(new THREE.TorusGeometry(0.083, 0.011, 6, 20), { r: [Math.PI / 2, 0, 0], p: [0, 0.355, 0.045], s: [1, 1.1, 1] }), dark));
-  if (laces) for (let i = 0; i < 5; i++) for (const s of [-1, 1]) parts.push(tint(xf(new THREE.BoxGeometry(0.075, 0.007, 0.007), { p: [0, 0.13 + i * 0.04, -0.047 - (i === 0 ? 0.012 : 0)], r: [0, 0, s * 0.5] }), 0xd9c08d));
-  return merge(parts);
-}
+/** una bota apoyada en y=0, punta hacia -z */
+export const bootGeo = (hex: number, dark: number, sole: number, cuero = true, fino = 1): G => mallaBota(hex, dark, sole, cuero, fino);
 export const pairOf = (g: G, sep: number, open = 0.12) => merge([xf(g.clone(), { p: [-sep, 0, 0.02], r: [0, open, 0] }), xf(g.clone(), { p: [sep, 0, -0.03], r: [0, -open, 0] })]);
 
 // ───────── personas ─────────
-export interface PersonOpts { h: number; coat: number; boot: number; leg: number; hood: boolean; kid: boolean }
 export function person(o: PersonOpts, mat: THREE.Material): Rig {
   const k = o.h / 1.25, R = new Rig(mat), a = o.kid ? 0 : 1; // proporciones: cabeza grande si es chico
-  const hip = lerp(0.5, 0.58, a) * k, sh = lerp(0.36, 0.335, a) * k, hd = lerp(0.115, 0.082, a) * k, w = lerp(1, 0.9, a) * k, leg = hip / 2;
+  const hip = lerp(0.5, 0.58, a) * k, sh = lerp(0.36, 0.335, a) * k, hd = lerp(0.115, 0.082, a) * k, w = lerp(1, 0.9, a) * k, leg = hip / 2, M: Medidas = { k, hip, sh, hd, w, leg };
   R.joint('hips', 'root', 0, hip, 0).joint('chest', 'hips', 0, 0.06 * k, 0).joint('neck', 'chest', 0, sh, 0);
-  for (const [s, n] of [[-1, 'L'], [1, 'R']] as const) R.joint('arm' + n, 'chest', s * 0.125 * w, sh - 0.045 * k, 0).joint('fore' + n, 'arm' + n, 0, -0.17 * k, 0).joint('leg' + n, 'hips', s * 0.062 * w, 0, 0).joint('shin' + n, 'leg' + n, 0, -leg + 0.02 * k, 0);
-  const fold = (x: number, y: number, z: number) => 0.9 + 0.13 * Math.sin(Math.atan2(x, z) * 9) * smooth(0.25, -0.2, y / k) + 0.08 * smooth(-0.1, 0.3, y / k);
-  R.skin('chest', tint(xf(lathe([[0.001, 0.37], [0.055, 0.365], [0.105, 0.325], [0.128, 0.25], [0.132, 0.12], [0.15, -0.02], [0.182, -0.17], [0.196, -0.25], [0.185, -0.25], [0.13, -0.05]].map(p => [p[0] * w, p[1] * k * (sh / (0.36 * k))]) as [number, number][], 22), { s: [1, 1, 0.82] }), o.coat, fold),
-    tint(xf(new THREE.BoxGeometry(0.012 * k, 0.5 * k, 0.01 * k), { p: [0, 0.05 * k, -0.125 * w], r: [-0.12, 0, 0] }), 0x8a5a14), ...[0, 1, 2].map(i => tint(xf(ball(0.013 * k, undefined, undefined, 1), { p: [0.022 * k, (0.24 - i * 0.12) * k, -(0.115 + i * 0.016) * w] }), 0x3b2a22)));
-  const H = hd * 1.18;
-  R.skin('neck', tint(xf(ball(hd * 0.86, hd, hd * 0.86, 3), { p: [0, hd * 0.95, 0] }), PIEL, (_x, y, z) => (z < -hd * 0.2 ? 0.5 : 0.85) * (0.8 + 0.3 * smooth(0, hd * 2, y))),
-    ...(o.hood ? [tint(xf(new THREE.SphereGeometry(H, 20, 14, 0, 6.283, 0, 2.35), { s: [1, 1.12, 1.1], r: [0.62, 0, 0], p: [0, hd * 1.02, hd * 0.1] }), o.coat, (_x, y) => 0.9 + y / hd * 0.08), tint(xf(new THREE.ConeGeometry(H * 0.55, H * 1.05, 12), { r: [1.0, 0, 0], p: [0, hd * 1.95, hd * 0.72] }), o.coat, () => 0.95), tint(xf(new THREE.TorusGeometry(H * 0.9, H * 0.09, 6, 22), { r: [0.22, 0, 0], s: [0.94, 1.12, 1], p: [0, hd * 0.98, -hd * 0.42] }), o.coat, () => 1.12)]
-      : [tint(xf(ball(hd * 0.98, hd * 0.98, hd * 0.98, 2), { p: [0, hd * 1.2, hd * 0.2] }), 0x4a3a36), tint(xf(new THREE.TorusGeometry(hd * 0.95, hd * 0.36, 8, 16), { r: [1.35, 0, 0], p: [0, hd * 0.05, hd * 0.2] }), o.coat)]));
-  for (const n of ['L', 'R'] as const) {
-    R.skin('arm' + n, tint(tube([[0, 0.02 * k, 0], [0, -0.08 * k, 0], [0, -0.18 * k, 0]], [0.05 * w, 0.048 * w, 0.046 * w], 10), o.coat));
-    R.skin('fore' + n, tint(tube([[0, 0.02 * k, 0], [0, -0.07 * k, 0], [0, -0.135 * k, 0]], [0.047 * w, 0.049 * w, 0.055 * w], 10), o.coat, (_x, y) => y < -0.12 * k ? 0.8 : 1), tint(xf(ball(0.03 * k, 0.04 * k, 0.026 * k, 2), { p: [0, -0.165 * k, 0] }), PIEL));
-    R.skin('leg' + n, tint(tube([[0, 0.02 * k, 0], [0, -leg, 0]], [0.055 * w, 0.045 * w], 9), o.leg));
-    const b = bootGeo(o.boot, o.kid ? 0xd99a12 : 0x5a3420, o.kid ? 0xe8dcc0 : 0x2e211e, !o.kid); const bs = (o.kid ? 0.72 : 0.86) * (o.kid ? k : k / 1.4 * 1.15); xf(b, { s: bs, p: [0, -leg - 0.02 * k, 0] });
-    R.skin('shin' + n, tint(tube([[0, 0.02 * k, 0], [0, -leg * 0.6, 0]], [0.045 * w, 0.042 * w], 9), o.leg), b);
-  }
+  for (const [s, n] of [[-1, 'L'], [1, 'R']] as const) R.joint('arm' + n, 'chest', s * 0.105 * w, sh - 0.05 * k, 0).joint('fore' + n, 'arm' + n, 0, -0.17 * k, 0).joint('leg' + n, 'hips', s * 0.062 * w, 0, 0).joint('shin' + n, 'leg' + n, 0, -leg + 0.02 * k, 0);
+  R.esculpir(() => { R.j.armL.rotation.z = -1.05; R.j.armR.rotation.z = 1.05; R.j.legL.rotation.z = -0.13; R.j.legR.rotation.z = 0.13; }, m => mallaPersona(o, M, m));
   R.root.userData.k = k; return R;
 }
 export function posePerson(R: Rig, m: 'quieto' | 'camina' | 'corre' | 'sentado' | 'salta', t: number, o: { bow?: number; hand?: number; reach?: number } = {}) {
@@ -97,19 +76,10 @@ export function posePerson(R: Rig, m: 'quieto' | 'camina' | 'corre' | 'sentado' 
 
 // ───────── zorro ─────────
 export function fox(mat: THREE.Material): Rig {
-  const R = new Rig(mat), RO = 0xd9532c, OS = 0x33262e, CR = 0xf6e6cf;
+  const R = new Rig(mat);
   R.joint('body', 'root', 0, 0.5, 0).joint('chest', 'body', 0, 0.02, -0.2).joint('neck', 'chest', 0, 0.09, -0.14).joint('head', 'neck', 0, 0.2, -0.12).joint('tail', 'body', 0, 0.05, 0.3).joint('tail2', 'tail', 0, -0.02, 0.2).joint('tail3', 'tail2', 0, 0.01, 0.2);
   for (const [n, s, z] of [['FL', -1, -0.24], ['FR', 1, -0.24], ['BL', -1, 0.24], ['BR', 1, 0.24]] as const) R.joint('l' + n, 'body', s * 0.075, -0.03, z).joint('s' + n, 'l' + n, 0, -0.22, 0);
-  const bel = (_x: number, y: number) => 0.82 + smooth(-0.12, 0.1, y) * 0.3;
-  R.skin('body', tint(xf(ball(0.115, 0.125, 0.3, 3), { p: [0, 0, 0.06] }), RO, bel), tint(xf(ball(0.12, 0.135, 0.17, 2), { p: [0, 0.01, 0.2] }), RO, bel));
-  R.skin('chest', tint(ball(0.115, 0.145, 0.19, 3), RO, bel), tint(xf(ball(0.085, 0.13, 0.1, 2), { p: [0, -0.04, -0.11] }), CR));
-  R.skin('neck', tint(tube([[0, -0.08, 0.06], [0, 0.07, -0.02], [0, 0.2, -0.1]], [0.115, 0.09, 0.075], 10), RO), tint(xf(ball(0.07, 0.12, 0.05, 2), { p: [0, 0.03, -0.08], r: [0.5, 0, 0] }), CR));
-  const ear = (s: number) => [tint(xf(new THREE.ConeGeometry(0.052, 0.17, 4), { s: [1, 1, 0.45], r: [0.1, s * 0.3, -s * 0.24], p: [s * 0.065, 0.15, 0.03] }), RO, (_x, y) => y > 0.19 ? 0.35 : 1), tint(xf(new THREE.ConeGeometry(0.034, 0.12, 4), { s: [1, 1, 0.3], r: [0.1, s * 0.3, -s * 0.24], p: [s * 0.064, 0.14, 0.01] }), CR)];
-  R.skin('head', tint(ball(0.09, 0.082, 0.095, 3), RO), tint(xf(new THREE.ConeGeometry(0.052, 0.2, 10), { r: [-Math.PI / 2, 0, 0], p: [0, -0.022, -0.155] }), RO), tint(xf(ball(0.06, 0.04, 0.1, 2), { p: [0, -0.045, -0.085] }), CR), tint(xf(ball(0.017, 0.015, 0.017, 1), { p: [0, -0.02, -0.255] }), 0x1b1418), ...ear(-1), ...ear(1),
-    ...[-1, 1].flatMap(s => [tint(xf(ball(0.0135, 0.015, 0.011, 1), { p: [s * 0.045, 0.018, -0.082] }), 0x120e14), tint(xf(ball(0.034, 0.03, 0.03, 1), { p: [s * 0.058, -0.03, -0.055] }), CR)]));
-  R.skin('tail', tint(xf(ball(0.06, 0.06, 0.15, 2), { p: [0, 0, 0.1] }), RO)); R.skin('tail2', tint(xf(ball(0.088, 0.088, 0.17, 2), { p: [0, 0, 0.1] }), RO, () => 0.95)); R.skin('tail3', tint(xf(ball(0.076, 0.076, 0.14, 2), { p: [0, 0, 0.06] }), RO), tint(xf(ball(0.056, 0.056, 0.12, 2), { p: [0, 0, 0.15] }), CR));
-  for (const n of ['FL', 'FR', 'BL', 'BR']) { const b = n[0] === 'B'; R.skin('l' + n, tint(tube([[0, 0.06, 0], [0, -0.1, b ? 0.02 : 0], [0, -0.23, 0]], [b ? 0.07 : 0.05, b ? 0.05 : 0.036, 0.026], 8), RO)); R.skin('s' + n, tint(tube([[0, 0.02, 0], [0, -0.12, b ? 0.015 : 0], [0, -0.225, 0]], [0.028, 0.021, 0.019], 7), OS), tint(xf(ball(0.028, 0.02, 0.042, 1), { p: [0, -0.23, -0.018] }), OS)); }
-  return R;
+  return R.esculpir(() => {}, mallaZorro);
 }
 export function poseFox(R: Rig, m: 'pie' | 'camina' | 'corre' | 'echado' | 'duerme' | 'sacude' | 'salta', t: number, sp = 1, look = 0) {
   const j = R.j; for (const n in j) if (n !== 'root') j[n].rotation.set(0, 0, 0); const B = j.body; B.position.set(0, 0.5, 0);
@@ -156,11 +126,6 @@ export function firepit(): { stones: G; ash: G; sticks: G } {
 export const branch = (): G => merge([tint(tube(curve([[-0.42, 0.05, 0], [-0.1, 0.08, 0.05], [0.2, 0.05, -0.03], [0.5, 0.1, 0.06]], 6), [0.036, 0.034, 0.031, 0.028, 0.024, 0.02, 0.013], 6), 0x9a6f4c), tint(tube([[0.05, 0.06, 0], [0.2, 0.14, 0.13], [0.33, 0.17, 0.2]], [0.02, 0.015, 0.008], 5), 0x9a6f4c), tint(tube([[-0.2, 0.06, 0.03], [-0.12, 0.12, -0.12], [-0.05, 0.13, -0.2]], [0.018, 0.013, 0.007], 5), 0x9a6f4c)]);
 
 /** mano en primera persona. `reel`: sostiene el carrete del hilo */
-export function hand(coat: number, reel: boolean): G {
-  const p: G[] = [tint(tube([[0, 0, 0.42], [0, 0, 0.2], [0, 0, 0.045]], [0.068, 0.058, 0.05], 14), coat, (_x, _y, z) => z < 0.07 ? 0.82 : 1), tint(xf(new THREE.TorusGeometry(0.05, 0.0075, 6, 18), { p: [0, 0, 0.045] }), coat, () => 0.75), tint(xf(ball(0.034, 0.024, 0.044, 3), { p: [0, 0, -0.012] }), PIEL)];
-  for (let i = 0; i < 4; i++) { const x = -0.0255 + i * 0.017, l = [0.9, 1, 0.97, 0.82][i]; p.push(tint(tube(reel ? [[x, 0.008, -0.038], [x, 0.018, -0.068 * l], [x, 0.002, -0.088 * l], [x, -0.02, -0.078 * l], [x, -0.026, -0.058 * l]] : [[x, 0.004, -0.038], [x * 1.12, 0.009, -0.07 * l - 0.004], [x * 1.2, 0.005, -0.1 * l], [x * 1.25, -0.002, -0.122 * l]], reel ? [0.0095, 0.0095, 0.009, 0.0085, 0.007] : [0.0095, 0.009, 0.008, 0.006], 7), PIEL)); }
-  p.push(tint(tube([[-0.028, -0.004, 0.004], [-0.047, -0.006, -0.022], [-0.043, -0.004, -0.05]], [0.0115, 0.0105, 0.008], 7), PIEL));
-  if (reel) { p.push(tint(xf(cyl(0.0125, 0.0125, 0.13), { r: [0, 0, Math.PI / 2], p: [0, -0.008, -0.064] }), 0xb98a5e)); for (const s of [-1, 1]) p.push(tint(xf(cyl(0.027, 0.027, 0.009, 14), { r: [0, 0, Math.PI / 2], p: [s * 0.062, -0.008, -0.064] }), 0xd9ae78)); p.push(tint(xf(cyl(0.02, 0.02, 0.018, 12), { r: [0, 0, Math.PI / 2], p: [0.045, -0.008, -0.064] }), 0xf6ecd2)); }
-  return merge(p);
-}
-export const charMat = () => paper({ kind: 'cosa', vertexColors: true, paso: 3.4, side: THREE.DoubleSide });
+export const hand = (coat: number, reel: boolean, kid: boolean): G => mallaMano(coat, reel ? 'carrete' : 'abierta', kid).geo;
+export const charMat = () => paper({ kind: 'cuerpo', vertexColors: true, paso: 3.4 });
+export const handMat = () => paper({ kind: 'cuerpo', vertexColors: true, paso: 26 });
