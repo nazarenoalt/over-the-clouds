@@ -54,6 +54,6 @@ async function cargar() {
     }; return;
   }
   view.frame(0, g, aj); await respiro(); listo = true; ui.cargando(1); requestAnimationFrame(t => { last = t; tick(t); });
-  while (siguiente() < 1) await respiro(); preparando = false;
+  while (siguiente() < 1) await respiro(); preparando = false; if (q.has('medir')) (window as any).__cal = cal; // para la prueba de calidad automática
 }
 cargar();

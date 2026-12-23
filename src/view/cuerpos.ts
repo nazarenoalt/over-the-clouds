@@ -66,7 +66,7 @@ export function mallaPersona(o: PersonOpts, m: Medidas, marco: (j: string) => TH
       mano.parte({ j: 'fore' + n, c: PIEL, papel: 0.12, kj: 0.016 * k }).cono([0, -0.1 * k, 0], [0, -0.15 * k, 0], 0.019 * k, 0.018 * k).ovalo([0, -0.163 * k, 0], [0.0165 * k, 0.03 * k, 0.026 * k]);
       for (let i = 0; i < 4; i++) { const z = (i - 1.5) * 0.0125 * k, l = [0.046, 0.05, 0.047, 0.038][i] * k; mano.parte({ j: 'fore' + n, c: PIEL, papel: 0.12, k: 0.005 * k, kj: 0.006 * k }).cadena([[0, -0.182 * k, z], [-s * 0.004 * k, -0.182 * k - l * 0.5, z * 1.1], [-s * 0.013 * k, -0.182 * k - l * 0.92, z * 1.05]], [0.0088 * k, 0.0082 * k, 0.0068 * k]); }
       mano.parte({ j: 'fore' + n, c: PIEL, papel: 0.12, k: 0.008 * k, kj: 0.008 * k }).cadena([[0, -0.15 * k, -0.018 * k], [-s * 0.006 * k, -0.176 * k, -0.037 * k], [-s * 0.01 * k, -0.2 * k, -0.041 * k]], [0.0115 * k, 0.0098 * k, 0.0078 * k]);
-      if (s < 0) det.parte({ j: 'fore' + n, c: o.kid ? ROJO : 0x9e4336, papel: 0.1, kj: 0.002 * k }).aro(14, a => [Math.cos(a) * 0.0205 * k, -0.1395 * k, seno(a) * 0.022 * k], 0.0036 * k);
+      if (s < 0) det.parte({ j: 'fore' + n, c: ROJO, papel: 0.1, kj: 0.002 * k }).aro(14, a => [Math.cos(a) * 0.0212 * k, -0.1405 * k, seno(a) * 0.0228 * k], V(0.0036, 0.0046) * k);
       // piernas y botas
       pie.parte({ j: 'leg' + n, c: o.leg, papel: 0.7, kj: 0.03 * k, rug: (x, y, z) => k * 0.003 * seno(y / k * 90 + Math.atan2(x, z) * 2) }).cono([0, 0.01 * k, 0], [0, -leg + 0.02 * k, 0], V(0.057, 0.068) * w, V(0.045, 0.058) * w).cono([0, 0, 0], [0, -leg * 0.62, 0], V(0.045, 0.057) * w, V(0.03, 0.05) * w, { j: 'shin' + n });
       const bs = (o.kid ? 0.76 : 0.86) * (o.kid ? k : k / 1.4 * 1.15), y0 = -leg - 0.02 * k; bota(pie, suela, cor, (x, y, z) => [x * bs, y * bs + y0, z * bs], bs, o.boot, o.kid ? 0xffcf4a : 0x5a3420, o.kid ? 0xefe4c8 : 0x2e211e, !o.kid, 'shin' + n);
@@ -148,9 +148,16 @@ export function mallaZorro(marco: (j: string) => THREE.Matrix4): Malla {
 /** dónde pasa el carrete (eje x) dentro del puño */
 export const CARRETE = { y: -0.0115, z: -0.0485 };
 /** mano derecha. `modo`: 'carrete' (puño con el hilo), 'abierta' */
-export function mallaMano(coat: number, modo: 'carrete' | 'abierta', kid: boolean): Malla {
+/** el carrete: madera torneada y el hilo enrollado */
+const carrete = (): Malla[] => {
+  const C = CARRETE, ca = new Escultura(), e = (x: number): P3 => [x, C.y, C.z]; ca.parte({ c: 0xb98a5e, papel: 0.5, kj: 0.002 }).cono(e(-0.066), e(0.066), 0.0118, 0.0118); for (const s of SEN) ca.parte({ c: 0xdcb07a, papel: 0.4, k: 0.003, kj: 0.006 }).cono(e(s * 0.0605), e(s * 0.066), 0.0255, 0.0255, { s: [1, 1] }).caja(e(s * 0.0975), [0.03, 0.04, 0.04], 0.001, { resta: true, k: 0.003 }).caja(e(s * 0.0275), [0.0305, 0.04, 0.04], 0.001, { resta: true, k: 0.003 });
+  const ro = new Escultura(); for (let i = 0; i < 6; i++) ro.parte({ c: i % 2 ? 0xf6ecd2 : 0xe9dcbb, papel: 0, k: 0.001, kj: 0.001 }).aro(16, a => [0.0362 + i * 0.0034 + 0.0008 * seno(a + i), C.y + Math.cos(a) * 0.0165, C.z + seno(a) * 0.0165], 0.0024); return [ca.malla(0.0033, { ao: 0.008 }), ro.malla(0.0019, { ao: 0.004 })];
+};
+/** el carrete solo, para verlo irse volando; centrado en su eje */
+export const mallaCarrete = (): Malla => una('carrete', () => { const m = juntar(carrete()); m.geo.translate(0, -CARRETE.y, -CARRETE.z); return m; });
+export function mallaMano(coat: number, modo: 'carrete' | 'abierta' | 'cerrada', kid: boolean): Malla {
   return una(`mano${modo}${kid}`, () => {
-    const pi = new Escultura(), un = new Escultura(), ma = new Escultura(), hi = new Escultura(), puño = modo === 'carrete', g = kid ? 1.06 : 0.94, L = kid ? 0.92 : 1.1, c2 = new THREE.Color(coat).multiplyScalar(0.7).getHex(), UÑA = 0xdaa283;
+    const pi = new Escultura(), un = new Escultura(), ma = new Escultura(), hi = new Escultura(), puño = modo !== 'abierta', g = kid ? 1.06 : 0.94, L = kid ? 0.92 : 1.1, c2 = new THREE.Color(coat).multiplyScalar(0.7).getHex(), UÑA = 0xdaa283;
     const X = [-0.0238, -0.0079, 0.0079, 0.0226], R = [0.0074, 0.0077, 0.0074, 0.0066], l = [0.93, 1, 0.95, 0.8], kz = [-0.0285, -0.0312, -0.0295, -0.0245];
     pi.parte({ c: PIEL, papel: 0.1, kj: 0.014 }).ovalo([0.001, 0.0005, -0.006], [0.0325, 0.0128, 0.0315]).ovalo([-0.014, -0.0075, 0.003], [0.0175, 0.013, 0.024]).ovalo([0.0185, -0.0065, 0.006], [0.0125, 0.0115, 0.0225]).cono([0, -0.001, 0.02], [0, -0.0015, 0.075], 0.0185 * (kid ? 1 : 1.1), 0.0215, { s: [1.14, 0.88] });
     for (let i = 0; i < 4; i++) pi.ovalo([X[i] * 0.98, 0.0078 - Math.abs(i - 1.2) * 0.0011, kz[i]], [0.0082, 0.0066, 0.0084], { k: 0.007 }).ovalo([X[i] * 0.98, 0.013, kz[i]], [0.0075, 0.005, 0.007], { pinta: true, c: 0xc7815f, borde: 0.009 });
@@ -168,15 +175,12 @@ export function mallaMano(coat: number, modo: 'carrete' | 'abierta', kid: boolea
     // la manga del impermeable
     const m0 = 0.05, abre = 0.0385; ma.parte({ c: coat, kj: 0.02, rug: (x, y, z) => { const a = Math.atan2(x, y); return 0.0032 * seno((z - m0) * 78 + 1.5 * seno(a + 0.7) + 0.9 * seno(a * 2 + 2)) * smooth(m0 + 0.004, m0 + 0.05, z) + 0.0016 * seno(a * 4 + z * 20); } })
       .cono([0, 0, m0 - 0.01], [0, -0.004, 0.2], abre, 0.055, { s: [1.1, 0.95] }).cono([0, -0.004, 0.2], [0, -0.01, 0.46], 0.055, 0.075, { s: [1.08, 1] }).caja([0, 0, m0 - 0.1], [0.2, 0.2, 0.1], 0.001, { resta: true, k: 0.003 }).cono([0, 0, m0 - 0.05], [0, -0.001, m0 + 0.06], 0.0355, 0.027, { resta: true, k: 0.004, s: [1.1, 0.95] });
-    ma.parte({ c: kid ? c2 : AMARILLO, k: 0.004, kj: 0.003, papel: 0.7 }).aro(26, a => [Math.cos(a) * abre * (kid ? 1.085 : 1.1), seno(a) * abre * (kid ? 0.935 : 0.95), m0 + (kid ? 0.0015 : 0.004)], kid ? 0.0058 : 0.0088);
+    ma.parte({ c: kid ? c2 : AMARILLO, k: 0.004, kj: 0.003, papel: 0.7 }).aro(26, a => [Math.cos(a) * abre * (kid ? 1.085 : 1.05), seno(a) * abre * (kid ? 0.935 : 0.9), m0 + (kid ? 0.0015 : -0.001)], kid ? 0.0058 : 0.0054); // al grande le asoma apenas el forro amarillo
     // una pulsera de hilo rojo: la misma, siempre
-    const z = 0.0355, rj = kid ? ROJO : 0xa04a3a, w = kid ? 1 : 1.08; hi.parte({ c: rj, papel: 0, kj: 0.001 }).aro(30, a => [Math.cos(a) * 0.0226 * w, -0.0012 + seno(a) * 0.0176 * w, z + 0.0012 * seno(a * 2)], 0.0019); hi.parte({ c: rj, papel: 0, kj: 0.001 }).aro(30, a => [Math.cos(a) * 0.0225 * w, -0.0012 + seno(a) * 0.0175 * w, z + 0.0034 - 0.0012 * seno(a * 2)], 0.0017);
+    const z = 0.0355, rj = ROJO, w = kid ? 1 : 1.08; hi.parte({ c: rj, papel: 0, kj: 0.001 }).aro(30, a => [Math.cos(a) * 0.0226 * w, -0.0012 + seno(a) * 0.0176 * w, z + 0.0012 * seno(a * 2)], 0.0019); hi.parte({ c: rj, papel: 0, kj: 0.001 }).aro(30, a => [Math.cos(a) * 0.0225 * w, -0.0012 + seno(a) * 0.0175 * w, z + 0.0034 - 0.0012 * seno(a * 2)], 0.0017);
     hi.parte({ c: rj, papel: 0, kj: 0.002 }).ovalo([-0.006, 0.0175 * w, z + 0.0015], [0.0036, 0.003, 0.0034]).cadena([[-0.006, 0.0178 * w, z + 0.001], [-0.0115, 0.0186 * w, z - 0.006], [-0.0135, 0.0165 * w, z - 0.0125]], [0.0015, 0.0014, 0.001]).cadena([[-0.006, 0.0178 * w, z + 0.001], [-0.002, 0.0188 * w, z - 0.007], [0.0005, 0.0172 * w, z - 0.012]], [0.0015, 0.0014, 0.001]);
     const ms = [pi.malla(0.0025, { ao: 0.0085, sombra: 0.6 }), un.malla(0.00135, { ao: 0.002, sombra: 0.1 }), ma.malla(0.0068, { ao: 0.03 }), hi.malla(0.0015, { ao: 0.004, sombra: 0.5 })];
-    if (puño) { // el carrete: madera torneada y el hilo enrollado
-      const ca = new Escultura(), e = (x: number): P3 => [x, C.y, C.z]; ca.parte({ c: 0xb98a5e, papel: 0.5, kj: 0.002 }).cono(e(-0.066), e(0.066), 0.0118, 0.0118); for (const s of SEN) ca.parte({ c: 0xdcb07a, papel: 0.4, k: 0.003, kj: 0.006 }).cono(e(s * 0.0605), e(s * 0.066), 0.0255, 0.0255, { s: [1, 1] }).caja(e(s * 0.0975), [0.03, 0.04, 0.04], 0.001, { resta: true, k: 0.003 }).caja(e(s * 0.0275), [0.0305, 0.04, 0.04], 0.001, { resta: true, k: 0.003 });
-      const ro = new Escultura(); for (let i = 0; i < 6; i++) ro.parte({ c: i % 2 ? 0xf6ecd2 : 0xe9dcbb, papel: 0, k: 0.001, kj: 0.001 }).aro(16, a => [0.0362 + i * 0.0034 + 0.0008 * seno(a + i), C.y + Math.cos(a) * 0.0165, C.z + seno(a) * 0.0165], 0.0024); ms.push(ca.malla(0.0033, { ao: 0.008 }), ro.malla(0.0019, { ao: 0.004 }));
-    }
+    if (modo === 'carrete') ms.push(...carrete());
     return juntar(ms);
   });
 }

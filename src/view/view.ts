@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { angDiff, clamp, ease, lerp, noise, smooth } from '../core/math';
 import type { Env, Ev, Game } from '../sim/game';
-import { PANELS } from '../sim/scenes';
+import { CALMA } from '../sim/scenes';
 import { Figuras } from './points';
 import { bigTree, Grass, M, scatterProps, type Batch } from './flora';
 import { cortina, embers, flame, Painting, smoke, Thread, waterfall } from './fx';
-import { nubecita, rock, tint, xf } from './geo';
+import { losa, nubecita, rock, tint, xf } from './geo';
+import { Cruce, luzCumbre } from './cruce';
+import { Manos } from './manos';
 import { LUCES, paper, PULSOS, U } from './materials';
 import { Post } from './post';
-import { ABRIGO, ADULTO, AMARILLO, bootGeo, bowGeo, branch, charMat, CUERO, cup, firepit, fox, hand, handMat, kiteRig, log, NIÑO, pairOf, person, poseFox, posePerson, stump, type Rig } from './rigs';
+import { ABRIGO, ADULTO, AMARILLO, bootGeo, bowGeo, branch, charMat, CUERO, cup, firepit, fox, kiteRig, log, NIÑO, pairOf, person, poseFox, posePerson, stump, type Rig } from './rigs';
 import { applySky, makeSky, type Light } from './sky';
 import { buildTerrain, type TerrainView } from './terrain';
 import { Mirror, poolMesh, RINGS, streamMesh, uRing, type PoolView } from './water';
@@ -26,19 +28,19 @@ export class View {
   sun = new THREE.DirectionalLight(0xffffff, 1); hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1); li: Light = { amb: 1, top: new THREE.Color(), bot: new THREE.Color(), day: 1 };
   sky = makeSky(); weather = new Weather(); fig = new Figuras(); grass = new Grass(); mirror = new Mirror(); thread = new Thread(); level = new THREE.Group(); terrain!: TerrainView; batches: Batch[] = []; pools: PoolView[] = []; em: Emis[] = [];
   kite: Rig; tail: THREE.InstancedMesh; tp: THREE.Vector3[] = []; kiteMat = paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 1.6, glow: 0.12 }); echo: THREE.InstancedMesh; hist: THREE.Matrix4[] = []; histT = 0;
-  foxR: Rig; foxMat = charMat(); kidR: Rig; adR: Rig; hands = { kid: { reel: null! as THREE.Mesh, open: null! as THREE.Mesh, left: null! as THREE.Mesh }, adult: { reel: null! as THREE.Mesh, open: null! as THREE.Mesh, left: null! as THREE.Mesh } }; feet: THREE.Mesh[] = []; feetA: THREE.Mesh[] = [];
-  paintings: Painting[] = []; anims: ((g: Game, dt: number, t: number) => void)[] = []; private frameN = 0; private reach = 0; private reachT = 0; private roll = 0; private sway = V(); private lastYaw = 0; private ringI = 0; private pulseI = 0; private deep = 0; t = 0; size = { w: 1, h: 1, dpr: 1 }; private envM: Env | null = null; private foxPh = 0; private photo = false; private shadowD = 0; private kq = new THREE.Quaternion(); fx = V(); fz = V(); fy = V();
+  foxR: Rig; foxMat = charMat(); kidR: Rig; adR: Rig; manos: Manos; cruce = new Cruce(); feet: THREE.Mesh[] = []; feetA: THREE.Mesh[] = [];
+  paintings: Painting[] = []; anims: ((g: Game, dt: number, t: number) => void)[] = []; private frameN = 0; private roll = 0; private kBig = 1; private lastYaw = 0; private ringI = 0; private pulseI = 0; private deep = 0; t = 0; size = { w: 1, h: 1, dpr: 1 }; private envM: Env | null = null; private foxPh = 0; private photo = false; private shadowD = 0; private kq = new THREE.Quaternion(); fx = V(); fz = V(); fy = V();
   constructor(canvas: HTMLCanvasElement, o: { samples?: number; preserve?: boolean } = {}) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.preserve }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = true;
     this.post = new Post(o.samples ?? 4); this.cam.rotation.order = 'YXZ'; this.cam.layers.set(0); this.cam.layers.enable(1); const sc = this.sun.shadow.camera; sc.left = sc.bottom = -34; sc.right = sc.top = 34; sc.near = 1; sc.far = 190; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 2;
-    for (const l of [this.sun, this.hemi]) { l.layers.enableAll(); } this.scene.add(this.sun, this.sun.target, this.hemi, this.sky, this.weather.group, this.fig.mesh, this.fig.mirror, this.fig.cuerpos, this.grass.mesh, this.thread.mesh, this.level);
+    for (const l of [this.sun, this.hemi]) { l.layers.enableAll(); } this.scene.add(this.sun, this.sun.target, this.hemi, this.sky, this.weather.group, this.fig.mesh, this.fig.mirror, this.fig.cuerpos, this.grass.mesh, this.thread.mesh, this.level, this.cruce.group);
     this.sky.layers.enableAll();
     // la cometa, su cola y su estela
     this.kite = kiteRig(this.kiteMat); this.scene.add(this.kite.root); this.tail = new THREE.InstancedMesh(bowGeo(), this.kiteMat, 11); this.tail.frustumCulled = false; const c = new THREE.Color(); for (let i = 0; i < 11; i++) { this.tp.push(V()); this.tail.setColorAt(i, c.setHex(i % 2 ? 0xf6e6c4 : 0xe23c28)); } this.scene.add(this.tail);
     const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.62, 0, -0.52, 0.16, 0, 0, -0.78, 0, 0, 0.62, 0, 0, -0.78, 0, 0.52, 0.16, 0], 3)); this.echo = new THREE.InstancedMesh(eg, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 14); this.echo.frustumCulled = false; this.echo.renderOrder = 5; for (let i = 0; i < 14; i++) { this.hist.push(new THREE.Matrix4()); this.echo.setColorAt(i, c.setHex(0)); } this.scene.add(this.echo);
-    this.foxR = fox(this.foxMat); this.foxR.root.scale.setScalar(0.92); this.scene.add(this.foxR.root); const cm = charMat(), bm = charMat(), hm = handMat();
+    this.foxR = fox(this.foxMat); this.foxR.root.scale.setScalar(0.92); this.scene.add(this.foxR.root); const cm = charMat(), bm = charMat();
     this.kidR = person(NIÑO, cm).layer(2); this.adR = person(ADULTO, cm).layer(2); cm.userData.uGlow.value = 0.4; for (const R of [this.kidR, this.adR]) for (const m of R.meshes) { m.castShadow = m.receiveShadow = false; m.renderOrder = 50; m.onBeforeRender = r => r.clearDepth(); } this.scene.add(this.kidR.root, this.adR.root);
-    for (const [k, coat] of [['kid', AMARILLO], ['adult', ABRIGO]] as const) for (const n of ['reel', 'open', 'left'] as const) { const m = new THREE.Mesh(hand(coat, n === 'reel', k === 'kid'), hm); m.layers.set(1); m.frustumCulled = false; m.visible = false; if (n === 'left') m.scale.x = -1; this.cam.add(m); this.hands[k][n] = m; } this.scene.add(this.cam);
+    this.manos = new Manos(this.cam, this.scene); this.scene.add(this.cam);
     const bk = bootGeo(AMARILLO, 0xffcf4a, 0xefe4c8, false), ba = bootGeo(CUERO, 0x5a3420, 0x2e211e, true); for (const [arr, g, s] of [[this.feet, bk, 0.72], [this.feetA, ba, 1.05]] as const) for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(g, bm); m.scale.setScalar(s); m.layers.set(1); this.scene.add(m); arr.push(m); }
   }
 
@@ -48,14 +50,16 @@ export class View {
     const sp = scatterProps(L, T); this.level.add(sp.group); this.batches = sp.batches;
     for (const s of L.def.streams ?? []) this.level.add(streamMesh(s, L.pads.filter(p => Math.abs((L.waterAt(p.x, p.z) ?? -99) - p.y) < 1).slice(0, 5).map(p => ({ x: p.x, z: p.z, r: p.r }))));
     for (const p of L.def.pools ?? []) { const v = poolMesh(p, p.r > 50); this.pools.push(v); this.level.add(v.mesh); }
-    for (const p of L.pads) if (!L.def.kind || true) this.pad(p, L.def.id === 'corazon');
+    this.lvPiedra = L.def.piedra ?? null; this.slab = 0; for (const p of L.pads) this.pad(p, L.def.id === 'corazon');
+    if (L.def.id === 'corazon') { const q = L.def.pools![0]; this.emis(q.x, q.y + 7, q.z, 44, 0xffb880, 6.5, luzCumbre); }
     for (const p of L.props) this.prop(p, g, L.def.id);
     this.hist.forEach(m => m.makeScale(0, 0, 0)); const k = g.kite; this.tp.forEach((p, i) => p.set(k.x, k.y - 0.8 - i * 0.2, k.z)); uRing.value.forEach(v => v.z = -99); this.deep = 1 - smooth(0.1, 0.5, T.ao(g.p.x, g.p.z)); this.roll = 0; this.lastYaw = g.p.yaw; this.frameN = 0; U.uPulsoA.value.fill(0);
   }
-  private slab = 0;
+  private slab = 0; private lvPiedra: readonly number[] | null = null;
   private pad(p: { x: number; z: number; r: number; y: number }, floating: boolean) {
-    const g = tint(rock(31 + (this.slab++ % 5), floating ? 0.55 : 0.6, 3), floating ? 0x767c9a : 0xc9bfae), a = g.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i); const q = Math.hypot(a.getX(i), a.getZ(i)); if (y > 0.12) y = 0.12 + (y - 0.12) * 0.06; if (floating && y < 0) y *= 2.6 * Math.max(0.2, 1.15 - q * 0.6); a.setY(i, y); if (!floating) { const c = g.attributes.color, k = smooth(0.02, 0.11, y), v = smooth(0.55, 0.95, q + noise(a.getX(i) * 3 + this.slab, a.getZ(i) * 3) * 0.3) * k * 0.55; c.setXYZ(i, lerp(c.getX(i) * lerp(0.5, 1.1, k), 0.3, v), lerp(c.getY(i) * lerp(0.5, 1.1, k), 0.36, v), lerp(c.getZ(i) * lerp(0.55, 1, k), 0.1, v)); } } g.computeVertexNormals();
-    const m = new THREE.Mesh(g, M.roca), s = p.r * 1.12; m.scale.set(s, floating ? s * 0.8 : 0.9, s); m.position.set(p.x, p.y - (floating ? s * 0.8 * 0.13 : 0.9 * 0.13), p.z); m.rotation.y = this.slab * 1.7; m.castShadow = m.receiveShadow = true; this.level.add(m);
+    this.slab++; if (floating) { const g = losa(this.slab % 5), P = (this.lvPiedra ?? [0.25, 0.25, 0.32]) as number[], c = g.attributes.color, m = new THREE.Mesh(g, M.roca), s = p.r * 1.08; for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * P[0] * 1.25, c.getY(i) * P[1] * 1.25, c.getZ(i) * P[2] * 1.25); m.scale.set(s, s * 0.9, s); m.position.set(p.x, p.y, p.z); m.rotation.y = this.slab * 1.7; m.castShadow = m.receiveShadow = true; this.level.add(m); return; }
+    const g = tint(rock(31 + (this.slab % 5), 0.6, 3), 0xc9bfae), a = g.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i); const q = Math.hypot(a.getX(i), a.getZ(i)); if (y > 0.12) y = 0.12 + (y - 0.12) * 0.06; a.setY(i, y); const c = g.attributes.color, k = smooth(0.02, 0.11, y), v = smooth(0.55, 0.95, q + noise(a.getX(i) * 3 + this.slab, a.getZ(i) * 3) * 0.3) * k * 0.55; c.setXYZ(i, lerp(c.getX(i) * lerp(0.5, 1.1, k), 0.3, v), lerp(c.getY(i) * lerp(0.5, 1.1, k), 0.36, v), lerp(c.getZ(i) * lerp(0.55, 1, k), 0.1, v)); } g.computeVertexNormals();
+    const m = new THREE.Mesh(g, M.roca), s = p.r * 1.12; m.scale.set(s, 0.9, s); m.position.set(p.x, p.y - 0.9 * 0.13, p.z); m.rotation.y = this.slab * 1.7; m.castShadow = m.receiveShadow = true; this.level.add(m);
   }
   private emis(x: number, y: number, z: number, r: number, hex: number, k: number, f?: (g: Game) => number) { this.em.push({ x, y, z, r, c: new THREE.Color(hex), k, f }); }
   private put(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, ry = 0, s = 1) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); o.castShadow = o.receiveShadow = true; this.level.add(o); return o; }
@@ -92,7 +96,7 @@ export class View {
     const ring = (x: number, z: number, a: number) => { uRing.value[this.ringI++ % RINGS].set(x, z, U.uTime.value, a); }; const pulse = (x: number, y: number, z: number, a: number) => { const i = this.pulseI++ % PULSOS; U.uPulso.value[i].set(x, y, z, 0.2); U.uPulsoA.value[i] = a; };
     if (e.t === 'paso') { if (e.id === 'agua' || g.level.def.kind === 'adentro') ring(e.x!, e.z!, g.level.def.kind === 'adentro' ? 0.8 : 1); pulse(e.x!, e.y!, e.z!, 0.4); }
     if (e.t === 'caer') { ring(g.p.x, g.p.z, 1.6 * (0.4 + (e.v ?? 0))); pulse(g.p.x, g.p.y, g.p.z, 0.5 + (e.v ?? 0)); }
-    if (e.t === 'tocar' || e.t === 'palma') { this.reachT = 1; pulse(e.x!, e.y!, e.z!, 1.3); if (e.id === 'charco') ring(e.x!, e.z!, 2); }
+    this.manos.evento(e, g); if (e.t === 'tocar' || e.t === 'palma') { pulse(e.x!, e.y!, e.z!, 1.3); if (e.id === 'charco') ring(e.x!, e.z!, 2); }
     if (e.t === 'rayo' && (e.v ?? 0) >= 1) pulse(e.x!, g.p.y, e.z!, 1.6); if (e.t === 'abrir') pulse(0, 4, -116, 3); if (e.t === 'bandada') this.weather.uBandada.value.set(g.p.x * 0.4, g.p.y, g.p.z, U.uTime.value);
     if (e.t === 'electrizar') pulse(g.kite.x, g.kite.y, g.kite.z, 2);
   }
@@ -123,7 +127,7 @@ export class View {
     // pulsos: el sonido dibujado
     for (let i = 0; i < PULSOS; i++) { const w = U.uPulso.value[i]; w.w += dt * 7.5; U.uPulsoA.value[i] *= Math.exp(-dt * 0.85); }
 
-    this.kiteFrame(dt, g, eC); this.foxFrame(dt, g); this.handsFrame(dt, g, C); for (const f of this.anims) f(g, dt, this.t);
+    this.kiteFrame(dt, g, eC); this.foxFrame(dt, g); this.manos.frame(dt, g, this.t); this.pies(g); for (const f of this.anims) f(g, dt, this.t); this.cruce.frame(dt, g); const otro = this.cruce.estoy(g); this.level.visible = !otro; this.grass.mesh.visible = !otro && g.level.def.kind !== 'adentro';
     const lento = g.scene.id === 'bajada' ? 0.93 * smooth(-118, -90, p.z) * 1 : 0, jir = clamp((g.level.def.kind === 'nube' ? smooth(0.12, 0.9, g.env.niebla) * 1.2 : g.scene.id === 'corazon' || g.scene.id === 'cornisa' ? g.env.tormenta * 0.7 : 0) * (1 - p.shelter));
     this.weather.update(dt, { gota: g.scene.id === 'bajada' ? Math.max(g.env.gota, 0.34 * lento) : g.env.gota, eyes: eC > 0.5 ? inner : 0, lento, jirones: jir, bolts: g.bolts, cometa: k, ground: (x, z) => g.level.ground(x, z), calma, detail: this.q.lluvia });
     this.fig.drawn = Math.floor(this.fig.n * this.q.puntos); this.fig.update(dt, g, (0.55 + 0.45 * a.intensidad) * (calma ? 0.8 : 1), 1); const inv = this.level.getObjectByName('inverso') as THREE.Mesh | undefined; if (inv) inv.visible = U.uDeshace.value > 0.05 || g.env.niebla > 0.3;
@@ -135,8 +139,8 @@ export class View {
     const S = this.sun, sm = this.q.sombra; S.castShadow = sm > 0; if (sm > 0) { if (S.shadow.mapSize.x !== sm) { S.shadow.mapSize.set(sm, sm); S.shadow.map?.dispose(); S.shadow.map = null as any; } } const d = U.uSunD.value, tx = 68 / Math.max(sm, 512), fx = p.x - Math.sin(p.yaw) * 14, fz = p.z - Math.cos(p.yaw) * 14; S.target.position.set(Math.round(fx / tx) * tx, Math.round(p.y / tx) * tx, Math.round(fz / tx) * tx); S.position.copy(S.target.position).addScaledVector(d, 95); S.target.updateMatrixWorld(); S.updateMatrixWorld();
 
     const r = this.r, w = this.size.w * this.size.dpr * this.q.escala, h = this.size.h * this.size.dpr * this.q.escala; this.post.size(w, h); U.uRes.value.set(this.post.main.width, this.post.main.height);
-    this.mirrors(g, a, dt); r.shadowMap.needsUpdate = sm > 0; r.setRenderTarget(this.post.main); r.render(this.scene, cam);
-    const o = this.post.out.uniforms; o.uLid.value = lid; o.uVelo.value = smooth(0, 1, g.veil); const vn = g.leaving ? g.scene.veil : g.t < 6 ? g.scene.veil : g.scene.veil; (o.uVeloC.value as THREE.Color).setHex(vn === 'negro' ? 0x0c0a14 : vn === 'blanco' ? 0xe9e4e6 : 0xefe2c6); o.uTime.value = this.t; o.uAsp.value = cam.aspect; o.uCalma.value = calma;
+    if (!otro) this.mirrors(g, a, dt); r.shadowMap.needsUpdate = sm > 0; r.setRenderTarget(this.post.main); r.render(this.scene, cam);
+    const o = this.post.out.uniforms; o.uLid.value = lid; const va = this.cruce.velo(g), vn = va > g.veil ? 'alba' : g.leaving ? g.scene.salida ?? g.scene.veil : g.scene.veil; o.uVelo.value = Math.max(smooth(0, 1, g.veil), va); (o.uVeloC.value as THREE.Color).setHex(vn === 'negro' ? 0x0c0a14 : vn === 'blanco' ? 0xe9e4e6 : vn === 'alba' ? 0xeebfa4 : 0xefe2c6); o.uTime.value = this.t; o.uAsp.value = cam.aspect; o.uCalma.value = calma;
     const nite = 1 - this.li.day; o.uBrillo.value = lerp(1, 1.75, this.deep) * lerp(1, 1.42, nite * (g.level.def.kind === 'adentro' ? 0.6 : 1)) * lerp(1, 1.15, g.env.tormenta); this.post.finish(r);
   }
 
@@ -146,13 +150,13 @@ export class View {
     const need = this.frameN % this.q.espejoCada === 0 || this.frameN < 4; this.mirror.resize(W, H); best.u.tMir.value = this.mirror.rt.texture;
     this.mirror.aim(cam, best.def.y); this.fig.ojo2.copy(this.mirror.cam.position); (best.u.mMir.value as THREE.Matrix4).copy(this.mirror.tex); if (!need) return;
     // cada charco guarda su propio cielo
-    let env = g.env; if (md === 'tormenta') env = { ...env, tormenta: 0.92, hora: g.level.def.kind === 'nube' ? 20.4 : 19.0, frente: 1, niebla: 0.35, gota: 1, mojado: 1, viento: 0.8 }; if (md === 'sol') env = { ...env, tormenta: 0, hora: 11, frente: 0, niebla: 0.1, gota: 0, mojado: 0, viento: 0.1 };
-    const own = env !== g.env, big = best.def.r > 50, D = best.def, ox = p.x - D.x, oz = p.z - D.z, od = Math.hypot(ox, oz) || 1; this.envM = own ? env : null; if (own) { this.applyEnv(env, g); U.uWet.value = env.mojado; if (md === 'sol') { U.uHor.value.lerp(U.uZen.value, 0.62); U.uZen.value.multiplyScalar(0.8); U.uCubre.value = 0.1; } }
+    let env = g.env; if (md === 'tormenta') env = { ...env, tormenta: 0.92, hora: g.level.def.kind === 'nube' ? 20.4 : 19.0, frente: 1, niebla: 0.35, gota: 1, mojado: 1, viento: 0.8 }; if (md === 'sol') env = { ...env, ...CALMA };
+    const own = env !== g.env, big = best.def.r > 50, D = best.def, ox = p.x - D.x, oz = p.z - D.z, od = Math.hypot(ox, oz) || 1; this.envM = own ? env : null; if (own) { this.applyEnv(env, g); U.uWet.value = env.mojado; if (md === 'sol') U.uCubre.value = 0.2; }
     const kid = this.kidR.root, ad = this.adR.root, grown = g.scene.id === 'vuelta' && g.ending === 'botas' && g.adult > 0.4; kid.visible = !grown && !big; ad.visible = grown;
     // La figura del charco no es un reflejo del todo: está parada del otro lado, derecha, y me mira.
-    const F = grown ? ad : kid, R = grown ? this.adR : this.kidR; if (!big) this.delOtroLado(F, D, grown ? 1.92 : 1.36, dt); if (g.ending === 'lluvia') posePerson(R, 'salta', this.t); else if (p.speed > 0.5) posePerson(R, 'camina', this.t * 0.8); else posePerson(R, 'quieto', this.t, { hand: g.kite.state === 'mano' || g.scene.id === 'claro' ? 1 : 0, reach: this.reach });
+    const F = grown ? ad : kid, R = grown ? this.adR : this.kidR; if (!big) this.delOtroLado(F, D, grown ? 1.92 : 1.36, dt); if (g.ending === 'lluvia') posePerson(R, 'salta', this.t); else if (p.speed > 0.5) posePerson(R, 'camina', this.t * 0.8); else posePerson(R, 'quieto', this.t, { hand: g.kite.state === 'mano' || g.scene.id === 'claro' ? 1 : 0, reach: this.manos.alcanza });
     const mc = this.mirror.cam, cp = U.uCam.value.clone(), fl = U.uFlash.value.w, rg = this.weather.uCant.value, vis = [this.weather.rain.visible, this.weather.splash.visible, this.weather.wisps.visible, this.grass.mesh.visible, this.sky.visible]; U.uCam.value.copy(mc.position); this.weather.splash.visible = false; if (!big) this.grass.mesh.visible = false; this.weather.wisps.visible = false; if (own) { this.weather.uCant.value = env.gota; this.weather.rain.visible = env.gota > 0; if (md === 'sol') U.uFlash.value.w = 0; }
-    const pv = this.pools.map(v => v.mesh.visible); this.pools.forEach(v => v.mesh.visible = false); this.r.shadowMap.needsUpdate = false; this.r.setRenderTarget(this.mirror.rt); this.r.render(this.scene, mc); this.pools.forEach((v, i) => v.mesh.visible = pv[i]);
+    const pv = this.pools.map(v => v.mesh.visible); this.pools.forEach(v => v.mesh.visible = false); const luces = [this.fig.mesh.visible, this.fig.cuerpos.visible]; if (md === 'sol') { this.fig.mesh.visible = this.fig.cuerpos.visible = false; this.cruce.espejo(false); } this.r.shadowMap.needsUpdate = false; this.r.setRenderTarget(this.mirror.rt); this.r.render(this.scene, mc); this.pools.forEach((v, i) => v.mesh.visible = pv[i]); [this.fig.mesh.visible, this.fig.cuerpos.visible] = luces; this.cruce.espejo(true);
     [this.weather.rain.visible, this.weather.splash.visible, this.weather.wisps.visible, this.grass.mesh.visible, this.sky.visible] = vis; this.weather.uCant.value = rg; U.uCam.value.copy(cp); U.uFlash.value.w = fl; kid.visible = ad.visible = false; if (own) { this.envM = null; this.applyEnv(g.env, g); }
   }
 
@@ -170,34 +174,28 @@ export class View {
   }
 
   private kiteFrame(dt: number, g: Game, eC: number) {
-    const k = g.kite, R = this.kite.root, t = this.t, cam = this.cam; R.visible = this.tail.visible = k.state !== 'roto' && g.level.def.kind !== 'adentro'; const big = k.state === 'ido' || k.state === 'libre' ? 2.6 : 1; if (!R.visible) { this.thread.mesh.visible = this.echo.visible = false; return; }
+    const k = g.kite, R = this.kite.root, t = this.t, cam = this.cam; R.visible = this.tail.visible = k.state !== 'roto' && g.level.def.kind !== 'adentro'; const big = this.kBig = ease(this.kBig, k.state === 'ido' || k.state === 'libre' ? 2.6 : 1, this.frameN < 3 ? 99 : 0.5, dt); if (!R.visible) { this.thread.mesh.visible = this.echo.visible = false; return; }
     const hx = k.state === 'atado' ? -3.4 : g.p.x, hy = k.state === 'atado' ? 0.8 : g.p.y + 1, hz = k.state === 'atado' ? -3.8 : g.p.z; this.fz.set(hx - k.x, hy - k.y, hz - k.z).normalize(); this.fz.y *= 0.55; this.fz.normalize(); this.fy.set(0, 1, 0); this.fx.crossVectors(this.fy, this.fz).normalize(); this.fy.crossVectors(this.fz, this.fx); const m = new THREE.Matrix4().makeBasis(this.fx, this.fy, this.fz), q = new THREE.Quaternion().setFromRotationMatrix(m), ro = noise(t * 0.8, 5) * (0.18 + g.env.viento * 0.3) - (k.vx * this.fx.x + k.vz * this.fx.z) * 0.1; q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), clamp(ro, -0.8, 0.8))).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), noise(t * 1.7, 9) * 0.14 * (0.4 + g.env.viento))); this.kq.slerp(q, 1 - Math.exp(-7 * dt)); R.position.set(k.x, k.y, k.z); R.quaternion.copy(this.kq); R.scale.setScalar(big);
     this.kiteMat.userData.uGlow.value = 0.16 + k.lit * 0.95 + this.deep * 0.45 + (1 - this.li.day) * 0.22; R.updateMatrixWorld();
     // cola: cada moño persigue al anterior
     const m4 = new THREE.Matrix4(), base = V().set(0, -0.8, 0).applyMatrix4(R.matrixWorld), L = 0.27 * big; let pr = base; const dq = new THREE.Quaternion(), up = new THREE.Vector3(0, -1, 0), dir = V(), sc = new THREE.Vector3(big, big, big);
     this.tp.forEach((q2, i) => { q2.y -= dt * 1.3; q2.x += Math.sin(t * 2.6 - i * 0.7) * dt * (0.35 + g.env.viento * 1.4); q2.z += Math.cos(t * 2.1 - i * 0.6) * dt * (0.2 + g.env.viento * 1.1) + g.env.viento * dt * 0.5; dir.copy(q2).sub(pr); const l = dir.length() || 1; if (l > L * 6) { q2.copy(pr); q2.y -= L; } else q2.copy(pr).addScaledVector(dir, L / l); dq.setFromUnitVectors(up, dir.copy(q2).sub(pr).normalize()); const tw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t * 0.8 + i); m4.compose(q2, dq.multiply(tw), sc); this.tail.setMatrixAt(i, m4); pr = q2; }); this.tail.instanceMatrix.needsUpdate = true;
     // hilo
-    const show = k.state === 'mano' || k.state === 'atado'; this.thread.mesh.visible = show; if (show) { const kp = V().set(0, 0.16, 0).applyMatrix4(R.matrixWorld); const h = k.state === 'atado' ? V().set(-3.4, g.level.ground(-3.4, -3.8) + 0.38, -3.8) : this.handPos.clone().applyMatrix4(cam.matrixWorld); this.thread.u.uLit.value = k.lit; this.thread.set(h.x, h.y, h.z, kp.x, kp.y, kp.z, 0.1 * (1 - clamp(k.tension)), cam.position, Math.tan(cam.fov * Math.PI / 360) / Math.max(200, this.post.main.height) * 1.3); }
+    const show = k.state === 'mano' || k.state === 'atado' || this.manos.suelto > 0; this.thread.mesh.visible = show; if (show) { const kp = V().set(0, 0.16, 0).applyMatrix4(R.matrixWorld); const h = this.manos.hilo(g) ?? V().set(-3.4, g.level.ground(-3.4, -3.8) + 0.38, -3.8); this.thread.u.uLit.value = k.lit; this.thread.set(h.x, h.y, h.z, kp.x, kp.y, kp.z, 0.1 * (1 - clamp(k.tension)), cam.position, Math.tan(cam.fov * Math.PI / 360) / Math.max(200, this.post.main.height) * 1.3); }
     // estela: copias de papel que se quedan atrás, corridas de color
     const st = clamp(U.uFluye.value * 1.3 - 0.12) * (g.p.shelter > 0.9 ? 0.6 : 1); this.echo.visible = st > 0.01; this.histT += dt; if (this.histT > 0.11) { this.histT = 0; this.hist.unshift(this.hist.pop()!.copy(R.matrixWorld)); } const cc = new THREE.Color(); for (let i = 0; i < 14; i++) { this.echo.setMatrixAt(i, this.hist[i]); const f = (1 - i / 14) ** 1.6 * st; cc.setRGB(...([[1, 0.12, 0.1], [0.9, 0.55, 0.1], [0.12, 0.25, 0.9]][i % 3].map(v => v * f) as [number, number, number])); this.echo.setColorAt(i, cc); } this.echo.instanceMatrix.needsUpdate = true; this.echo.instanceColor!.needsUpdate = true;
   }
-  private handPos = V().set(0.2, -0.2, -0.45);
-  private handsFrame(dt: number, g: Game, C: number) {
-    const ad = g.adult > 0.5, H = ad ? this.hands.adult : this.hands.kid, O = ad ? this.hands.kid : this.hands.adult; for (const n of ['reel', 'open', 'left'] as const) O[n].visible = false; const p = g.p, k = g.kite, asp = clamp(this.cam.aspect / 1.6, 0.45, 1.1), sc = ad ? 1.12 : 0.9;
-    if (g.trepa > 0.05) this.reachT = Math.max(this.reachT, 0.55); this.reachT = Math.max(0, this.reachT - dt / 1.5); this.reach = ease(this.reach, this.reachT > 0.35 ? 1 : 0, this.reachT > 0.35 ? 5 : 2.6, dt); const w = p.ground ? clamp(p.speed / 3) : 0, bx = Math.sin(p.bob * Math.PI * 0.5) * 0.014 * w, by = Math.abs(Math.cos(p.bob * Math.PI * 0.5)) * 0.014 * w, br = Math.sin(this.t * 1.5) * 0.003; this.sway.x = ease(this.sway.x, clamp(-p.vy * 0.008, -0.05, 0.05), 5, dt);
-    const holds = k.state === 'mano' && g.level.def.kind !== 'adentro', M1 = holds ? H.reel : H.open; H.reel.visible = holds; H.open.visible = !holds; const low = holds ? 0 : 0.035; M1.position.set(0.225 * asp + bx, -0.235 - low + by + br + this.sway.x, -0.43); M1.scale.setScalar(sc);
-    if (holds) { const d = V().set(k.x, k.y, k.z).applyMatrix4(this.cam.matrixWorldInverse).normalize(); M1.rotation.set(0.42 + clamp(d.y, -0.4, 0.8) * 0.45, 0.28 - clamp(d.x, -0.6, 0.6) * 0.5, -0.12 + noise(this.t * 1.4, 2) * 0.03 * (1 + g.env.viento * 2)); this.handPos.set(0.045 * sc, 0.0, -0.064 * sc).applyEuler(M1.rotation).add(M1.position); } else M1.rotation.set(0.32, 0.36, 0.55);
-    const re = this.reach; H.left.visible = re > 0.02; H.left.scale.set(-sc, sc, sc); H.left.position.set(lerp(-0.34, -0.085, re) * asp, lerp(-0.5, -0.11, re), lerp(-0.3, -0.56, re)); H.left.rotation.set(lerp(0.2, 1.15, re), lerp(-0.6, -0.12, re), 0.05);
-    if (g.leaving || g.veil > 0.98) { /* nada */ }
+  private pies(g: Game) {
+    const p = g.p, ad = g.adult > 0.25, w = p.ground ? clamp(p.speed / 3) : 0;
     // pies: se ven al mirar abajo
     const F = ad ? this.feetA : this.feet; for (const f of ad ? this.feet : this.feetA) f.visible = false; const vis = p.pitch < -0.35 && g.sit < 0.5 && !g.carry; F.forEach((f, i) => { f.visible = vis; const s = i ? 1 : -1, ph = p.bob * Math.PI + (i ? Math.PI : 0), st = Math.sin(ph) * 0.17 * w, li = Math.max(0, Math.cos(ph)) * 0.09 * w, a = 0.095 * (ad ? 1.35 : 1), cs = Math.cos(p.yaw), sn = Math.sin(p.yaw), fw = 0.1 + st; const x = p.x + cs * s * a - sn * fw, z = p.z - sn * s * a - cs * fw; f.position.set(x, p.y + li + (p.ground ? 0 : 0.05), z); f.rotation.set(0, p.yaw, 0); });
   }
   private foxPose = ''; private foxGira = 0; private foxGiro = 0;
   private foxFrame(dt: number, g: Game) {
-    const f = g.fox, R = this.foxR; R.root.visible = f.on; this.grass.u.uZorro.value.set(f.x, f.z, !f.on ? 0.01 : f.pose === 'echado' || f.pose === 'duerme' ? 2.1 : 0.7); if (!f.on) return; const to = Math.atan2(-(g.p.x - f.x), -(g.p.z - f.z));
+    const f = g.fox, R = this.foxR; R.root.visible = f.on; this.grass.u.uZorro.value.set(f.x, f.z, !f.on ? 0.01 : f.pose === 'echado' || f.pose === 'duerme' ? 2.1 : f.pose === 'sentado' ? 1.5 : 0.7); if (!f.on) return; const to = Math.atan2(-(g.p.x - f.x), -(g.p.z - f.z));
     // se echa de costado a quien mira: así se le ve el lomo, la cola y la cara
-    if (f.pose !== this.foxPose) { this.foxPose = f.pose; this.foxGira = f.pose === 'echado' ? angDiff(f.yaw, to + 0.95) : 0; } this.foxGiro = ease(this.foxGiro, this.foxGira, f.pose === 'echado' ? 3 : 6, dt); const yaw = f.yaw + this.foxGiro;
-    R.root.position.set(f.x, f.y, f.z); R.root.rotation.y = yaw; this.foxPh += dt * clamp(f.sp / 2.7, 0, 1.6); const look = clamp(angDiff(yaw, to), -0.9, 0.9);
+    if (f.pose !== this.foxPose) { this.foxPose = f.pose; this.foxGira = f.pose === 'echado' ? angDiff(f.yaw, to + 0.95) : f.pose === 'sentado' && f.mira === null ? 0.62 : 0; } this.foxGiro = ease(this.foxGiro, this.foxGira, f.pose === 'echado' || f.pose === 'sentado' ? 3 : 6, dt); const yaw = f.yaw + this.foxGiro;
+    R.root.position.set(f.x, f.y, f.z); R.root.rotation.y = yaw; this.foxPh += dt * clamp(f.sp / 2.7, 0, 1.6); const look = f.mira === null ? clamp(angDiff(yaw, to), -0.9, 0.9) : 0;
     if (f.pose === 'salta' && f.sp < 1) poseFox(R, 'salta', this.t, 4); else if (f.sp > 3.4) poseFox(R, 'corre', this.foxPh, f.sp); else if (f.sp > 0.25) poseFox(R, 'camina', this.foxPh, f.sp); else poseFox(R, f.pose === 'salta' ? 'pie' : f.pose, this.t, 1, look * 0.8); const w = 1 - f.wet * 0.42; this.foxMat.color.setRGB(w, w, w * 1.03);
   }
   private lights(g: Game, dt: number) {

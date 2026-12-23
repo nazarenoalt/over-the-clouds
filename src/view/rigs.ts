@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { clamp, lerp, rng, smooth } from '../core/math';
-import { ABRIGO, AMARILLO, CUERO, mallaBota, mallaMano, mallaPersona, mallaZorro, PIEL, ROJO, type Medidas, type PersonOpts } from './cuerpos';
+import { ABRIGO, AMARILLO, CUERO, mallaBota, mallaCarrete, mallaMano, mallaPersona, mallaZorro, PIEL, ROJO, type Medidas, type PersonOpts } from './cuerpos';
 import type { Malla } from './forma';
 import { curve, merge, rock, tint, tube, xf, type G } from './geo';
-import { paper } from './materials';
+import { paper, type MatOpts } from './materials';
 export { ABRIGO, AMARILLO, CUERO, PIEL, ROJO };
 
 /**
@@ -82,7 +82,8 @@ export function fox(mat: THREE.Material): Rig {
   for (const [n, s, z] of [['FL', -1, -0.24], ['FR', 1, -0.24], ['BL', -1, 0.24], ['BR', 1, 0.24]] as const) R.joint('l' + n, 'body', s * 0.075, -0.03, z).joint('s' + n, 'l' + n, 0, -0.22, 0);
   return R.esculpir(() => {}, mallaZorro);
 }
-export function poseFox(R: Rig, m: 'pie' | 'camina' | 'corre' | 'echado' | 'duerme' | 'sacude' | 'salta', t: number, sp = 1, look = 0) {
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E1 = new THREE.Euler();
+export function poseFox(R: Rig, m: 'pie' | 'camina' | 'corre' | 'echado' | 'duerme' | 'sacude' | 'salta' | 'sentado', t: number, sp = 1, look = 0) {
   const j = R.j; for (const n in j) if (n !== 'root') j[n].rotation.set(0, 0, 0); const B = j.body; B.position.set(0, 0.5, 0);
   const tail = (x: number, y: number, a = 0.12, f = 1.4) => { j.tail.rotation.set(x, y + Math.sin(t * f) * a, 0); j.tail2.rotation.set(x * 0.4, y * 0.7 + Math.sin(t * f - 0.8) * a, 0); j.tail3.rotation.set(-x * 0.5, y * 0.6 + Math.sin(t * f - 1.6) * a, 0); };
   if (m === 'camina' || m === 'corre' || m === 'salta') {
@@ -93,6 +94,11 @@ export function poseFox(R: Rig, m: 'pie' | 'camina' | 'corre' | 'echado' | 'duer
     const d = m === 'duerme' ? 1 : 0; B.position.y = 0.155 + Math.sin(t * 1.1) * 0.006; B.rotation.z = lerp(0.07, 0.12, d); B.rotation.y = (1 - d) * -0.12;
     for (const n of ['FL', 'FR']) { const s = n[1] === 'L' ? -1 : 1; j['l' + n].rotation.set(1.42, 0, s * lerp(-0.13, 0.12, d)); j['s' + n].rotation.x = s > 0 ? 0.12 : lerp(-0.22, 0.12, d); } for (const n of ['BL', 'BR']) { const s = n[1] === 'L' ? -1 : 1; j['l' + n].rotation.set(1.05, 0, lerp(s > 0 ? 0.2 : 0.02, s * 0.42, d)); j['s' + n].rotation.x = 0.35; }
     j.chest.rotation.y = lerp(0.3, 0.5, d); j.neck.rotation.set(lerp(0.02, -1.05, d), d * 0.75, 0); j.head.rotation.set(lerp(0.02, 0.8, d) + Math.sin(t * 0.7) * 0.03 * (1 - d), d * 0.35 + (1 - d) * look, 0); j.tail.rotation.set(0.12, lerp(1.15, 1.35, d) + Math.sin(t * 0.5) * 0.05 * (1 - d), 0); j.tail2.rotation.set(0, lerp(0.8, 0.85, d), 0); j.tail3.rotation.set(0, lerp(0.7, 0.75, d) + Math.sin(t * 0.9) * 0.14 * (1 - d), 0);
+  } else if (m === 'sentado') { // la grupa en el suelo, el pecho en alto, la cola alrededor de las patas
+    const th = 0.74; B.position.y = 0.33 + Math.sin(t * 1.5) * 0.003; B.rotation.x = th; j.chest.rotation.x = 0.1;
+    for (const n of ['FL', 'FR']) { j['l' + n].rotation.set(-th + 0.04, 0, n[1] === 'L' ? 0.05 : -0.05); } for (const n of ['BL', 'BR']) { const q = n[1] === 'L' ? -1 : 1; j['l' + n].rotation.set(1.95 - th, 0, q * 0.2); j['s' + n].rotation.x = -1.98; }
+    j.neck.rotation.x = -0.42; j.head.rotation.set(-0.36 + Math.sin(t * 0.6) * 0.04, look + Math.sin(t * 0.43) * 0.06, Math.sin(t * 0.31) * 0.07);
+    Q1.setFromEuler(E1.set(th, 0, 0, 'XYZ')); for (const [n, y, x] of [['tail', 0.55, 0.42], ['tail2', 1.45, 0.06], ['tail3', 2.35 + Math.sin(t * 0.9) * 0.16, -0.02]] as const) { Q2.setFromEuler(E1.set(x, y, 0, 'YXZ')); j[n].quaternion.copy(Q1.invert()).multiply(Q2); Q1.copy(Q2); }
   } else if (m === 'sacude') { const s = Math.sin(t * 24); B.rotation.z = s * 0.2; j.neck.rotation.z = Math.sin(t * 24 + 1) * 0.42; j.neck.rotation.x = -0.5; j.head.rotation.z = Math.sin(t * 24 + 2) * 0.5; tail(0.2, 0, 0.8, 24); }
   else { B.position.y += Math.sin(t * 1.5) * 0.004; j.neck.rotation.x = 0.1; j.head.rotation.set(Math.sin(t * 0.6) * 0.06, look + Math.sin(t * 0.43) * 0.12, Math.sin(t * 0.31) * 0.09); tail(0.55, 0, 0.12, 1.7); }
 }
@@ -126,12 +132,13 @@ export function firepit(): { stones: G; ash: G; sticks: G } {
 }
 export const branch = (): G => merge([tint(tube(curve([[-0.42, 0.05, 0], [-0.1, 0.08, 0.05], [0.2, 0.05, -0.03], [0.5, 0.1, 0.06]], 6), [0.036, 0.034, 0.031, 0.028, 0.024, 0.02, 0.013], 6), 0x9a6f4c), tint(tube([[0.05, 0.06, 0], [0.2, 0.14, 0.13], [0.33, 0.17, 0.2]], [0.02, 0.015, 0.008], 5), 0x9a6f4c), tint(tube([[-0.2, 0.06, 0.03], [-0.12, 0.12, -0.12], [-0.05, 0.13, -0.2]], [0.018, 0.013, 0.007], 5), 0x9a6f4c)]);
 
-/** mano en primera persona. `reel`: sostiene el carrete del hilo */
-export const hand = (coat: number, reel: boolean, kid: boolean): G => mallaMano(coat, reel ? 'carrete' : 'abierta', kid).geo;
+/** mano en primera persona, con su manga */
+export const hand = (coat: number, modo: 'carrete' | 'abierta' | 'cerrada', kid: boolean): G => mallaMano(coat, modo, kid).geo;
+export const reelGeo = (): G => mallaCarrete().geo;
 export const charMat = () => paper({ kind: 'cuerpo', vertexColors: true, paso: 3.4 });
-export const handMat = () => paper({ kind: 'cuerpo', vertexColors: true, paso: 26 });
+export const handMat = (o: Partial<MatOpts> = {}) => paper({ kind: 'cuerpo', vertexColors: true, paso: 26, ...o });
 
 /** lo que hay que esculpir antes de empezar, en pedazos: así la pantalla de inicio no se congela */
 export const ESCULTURAS: (() => void)[] = (() => { const m = new THREE.MeshBasicMaterial(); return [
-  () => person(NIÑO, m), () => fox(m), () => person(ADULTO, m), ...([['carrete', true], ['abierta', true], ['carrete', false], ['abierta', false]] as const).map(([k, kid]) => () => mallaMano(kid ? AMARILLO : ABRIGO, k, kid)),
+  () => person(NIÑO, m), () => fox(m), () => person(ADULTO, m), ...([['carrete', true], ['abierta', true], ['cerrada', true], ['carrete', false], ['abierta', false]] as const).map(([k, kid]) => () => mallaMano(kid ? AMARILLO : ABRIGO, k, kid)), mallaCarrete,
   () => bootGeo(AMARILLO, 0xffcf4a, 0xefe4c8, false), () => bootGeo(CUERO, 0x5a3420, 0x2e211e, true)]; })();

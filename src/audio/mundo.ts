@@ -86,7 +86,7 @@ export class Mundo {
     // hongos que alumbran: se los oye brillar
     { const h = this.hongos.filter(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 100).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); for (let i = 0; i < 3; i++) { const q = h[i]; if (q) L['hongo' + i].pos(q.x, q.y, q.z, 0.3); L['hongo' + i].vol(q ? 0.16 : 0, 0.6); } }
     // la cometa aletea; el zorro respira cuando duerme cerca; yo también respiro cuando todo calla
-    const k = g.kite; L.tela.pos(k.x, k.y, k.z, 0.06).vol(k.state === 'mano' ? (0.1 + viento * 0.75) * (0.3 + 0.7 * x) * 0.8 : k.state === 'atado' ? 0.12 : 0).tono(0.75 + k.tension * 0.45 + gu * 0.3); const f = g.fox; L.zorro.pos(f.x, f.y + 0.3, f.z).vol(f.on && (f.pose === 'duerme' || f.pose === 'echado') ? 1.3 : 0, 0.6);
+    const k = g.kite; L.tela.pos(k.x, k.y, k.z, 0.06).vol(k.state === 'mano' ? (0.1 + viento * 0.75) * (0.3 + 0.7 * x) * 0.8 : k.state === 'atado' ? 0.12 : 0).tono(0.75 + k.tension * 0.45 + gu * 0.3); const f = g.fox; L.zorro.pos(f.x, f.y + 0.3, f.z).vol(!f.on ? 0 : f.pose === 'duerme' || f.pose === 'echado' ? 1.3 : f.pose === 'sentado' ? 0.7 : 0, 0.6);
     L.propio.vol(kind === 'adentro' || kind === 'cueva' && g.t < 40 ? 0.05 : g.eyes > 0.4 ? 0.12 * g.eyes : 0, 1); if (f.on && f.sp > 0.6 && (this.tZorro -= dt * f.sp) < 0) { this.tZorro = 0.42; golpe(this.m, ('pasto' + Math.floor(this.m.azar() * 3)) as Nombre, 0.15, { x: f.x, y: f.y, z: f.z, ref: 2, tono: 1.7 + this.m.azar() * 0.3, eco: 0.2 }); }
     L.nubecita.pos(0, 9, -113).vol(id === 'adentro' && g.flags.figura === 4 ? 0.7 * (1 - smooth(0.2, 1, g.flags.nube ?? 0)) : 0, 0.8);
     this.rafaga = Math.max(0, this.rafaga - dt); this.yaw = p.yaw;

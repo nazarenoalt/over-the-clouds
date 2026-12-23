@@ -130,6 +130,12 @@ export function hongoPiedra(seed: number): G {
   for (let i = 0; i < 3; i++) { const h = [0.2, 0.18, 0.13][i] * (0.9 + r() * 0.2); gs.push(bloque({ x: (r() - 0.5) * 0.03, y: y - 0.005, z: (r() - 0.5) * 0.03, rx: w[i], rz: w[i] * 0.86, ry: h, rot: rot + r() * 0.4, seed: seed * 23 + i, seg: 10, techo: 0.4 })); y += h - 0.008; }
   gs.push(bloque({ x: 0.03, y: y - 0.01, z: 0, rx: 0.37, rz: 0.29, ry: 1 - y, rot: rot + 0.6, seed: seed * 23 + 9, seg: 13, filo: 0.3, techo: 0.9, tilt: [0.05, 0.09], cuad: 2.4 })); return mergeI(gs);
 }
+/** losa que flota: una laja donde pisar y, debajo, pedazos sueltos que no terminan de caer. Radio 1, cara de arriba en y=0 */
+export function losa(seed: number): G {
+  const r = rng(seed * 67 + 13), gs: G[] = [bloque({ x: 0, y: -0.2, z: 0, rx: 1, rz: 0.94, ry: 0.2, rot: r() * 6, seed: seed * 43 + 1, seg: 15, filo: 0.2, techo: 0.7, cuad: 2.5 }), bloque({ x: (r() - 0.5) * 0.2, y: -0.4, z: (r() - 0.5) * 0.2, rx: 0.78, rz: 0.7, ry: 0.19, rot: r() * 6, seed: seed * 43 + 2, seg: 13, filo: 0.2, techo: 0, cuad: 2.5 })];
+  for (let i = 0; i < 6; i++) { const y = -0.68 - i * 0.24 - r() * 0.1, k = 0.4 * (1 - i * 0.13), a = i * 2.4 + r(), d = 0.3 * (1 - i * 0.14); gs.push(bloque({ x: Math.cos(a) * d, y, z: Math.sin(a) * d, rx: k, rz: k * (0.7 + r() * 0.3), ry: 0.2 * (1 - i * 0.09), rot: r() * 6, seed: seed * 43 + 5 + i, seg: 9, filo: 0.22, techo: 0.1, tilt: [(r() - 0.5) * 0.5, (r() - 0.5) * 0.5], cuad: 2.8 })); }
+  return mergeI(gs);
+}
 /** mojón: piedritas que alguien fue dejando para no perderse */
 export function mojon(seed: number): G {
   const r = rng(seed * 97 + 3), gs: G[] = []; let y = -0.05, w = 0.27; const n = 5 + (seed % 2);

@@ -3,11 +3,11 @@ import type { Calidad } from './view/view';
 
 /** Mide cada cuadro y mueve un solo número (0..1) de a poquito; de ahí sale todo lo demás. */
 export class Quality {
-  level: number; private ema = 16; private slow = 0; private fast = 0; private techo = 1; private techoT = 0; private last: Calidad | null = null; fixed: number | null = null; private sm = 2048;
+  level: number; private ema = 16; private slow = 0; private fast = 0; private techo = 1; private techoT = 0; private last: Calidad | null = null; fixed: number | null = null; private sm = 2048; private largos = 0;
   constructor(mobile: boolean) { this.level = mobile ? 0.32 : 0.7; }
   tick(ms: number, dt: number) {
     if (this.fixed !== null) { this.level = this.fixed; return; }
-    if (ms > 250) return; // pestaña dormida o carga: no cuenta
+    if (ms > 250) { if (++this.largos < 3) return; ms = 250; } else this.largos = 0; // uno suelto es una carga o una pestaña dormida; tres seguidos ya es una máquina lenta
     this.ema += (ms - this.ema) * 0.06; this.techoT += dt; if (this.techoT > 45) { this.techo = Math.min(1, this.techo + 0.1); this.techoT = 0; }
     if (this.ema > 20.5) { this.slow += dt; this.fast = 0; if (this.slow > 0.7) { this.techo = Math.min(this.techo, this.level + 0.02); this.level = clamp(this.level - dt * clamp((this.ema - 18) / 60, 0.04, 0.5)); } }
     else if (this.ema < 17.6) { this.fast += dt; this.slow = 0; if (this.fast > 3 && this.level < this.techo) this.level = clamp(this.level + dt * 0.03); }

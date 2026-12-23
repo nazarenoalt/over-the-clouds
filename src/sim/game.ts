@@ -11,7 +11,8 @@ export interface Input { mx: number; mz: number; run: boolean; jump: boolean; to
 export const NOTHING: Input = { mx: 0, mz: 0, run: false, jump: false, touch: false, eyes: false, dyaw: 0, dpitch: 0 };
 
 export type Ev = { t: string; x?: number; y?: number; z?: number; id?: string; v?: number };
-export interface Interact { id: string; x: number; y: number; z: number; r: number; on: boolean; done: boolean; again?: boolean }
+/** `arrima`: al tocarlo, un paso solo hasta quedar a esa distancia: la mano tiene que llegar */
+export interface Interact { id: string; x: number; y: number; z: number; r: number; on: boolean; done: boolean; again?: boolean; arrima?: number }
 
 export interface Beat {
   id: string;
@@ -33,8 +34,8 @@ export interface SceneDef {
   id: string; level(g: Game): LevelDef; beats(g: Game): Beat[];
   spawn: { x: number; z: number; yaw: number; y?: number };
   start: { psy: Psy; env: Env };
-  /** color del paso entre escenas */
-  veil: 'negro' | 'blanco' | 'papel';
+  /** color del paso entre escenas; `salida`, si se va de otro color que como llegó */
+  veil: 'negro' | 'blanco' | 'papel'; salida?: 'negro' | 'blanco' | 'papel';
   init?(g: Game): void;
   place: 'claro' | 'sierra' | 'cueva' | 'bosque' | 'adentro' | 'nube' | 'cumbre';
 }
@@ -44,6 +45,7 @@ export class Player {
   ground = true; eye = 1.15; bob = 0; step = 0; shelter = 0; inWater = false; air = 0; speed = 0; land = 0;
 }
 
+export type PoseZorro = 'pie' | 'echado' | 'sacude' | 'duerme' | 'salta' | 'sentado';
 export const WALK = 2.5, RUN = 4.9;
 
 export class Game {
@@ -51,7 +53,7 @@ export class Game {
   p = new Player();
   psy!: Psy; psyT!: Psy; env!: Env; envT!: Env;
   kite = { state: 'atado' as 'atado' | 'mano' | 'ido' | 'roto' | 'libre', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, lit: 0, tension: 0 };
-  fox = { on: false, x: 0, y: 0, z: 0, yaw: 0, sp: 0, tx: 0, tz: 0, run: 0, pose: 'pie' as 'pie' | 'echado' | 'sacude' | 'duerme' | 'salta', t: 0, wet: 0 };
+  fox = { on: false, x: 0, y: 0, z: 0, yaw: 0, sp: 0, tx: 0, tz: 0, run: 0, pose: 'pie' as PoseZorro, t: 0, wet: 0, luego: null as PoseZorro | null, mira: null as number | null };
   flags: Record<string, number> = {};
   inter: Interact[] = []; hot: Interact | null = null;
   events: Ev[] = [];
@@ -67,6 +69,7 @@ export class Game {
   private safe = { x: 0, y: 0, z: 0 }; private lift: null | { t: number; dur: number; alto: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number } = null;
   /** 0..1 mientras trepa un borde con las manos */
   trepa = 0; private contra = 0;
+  private arrimo: null | { x: number; z: number; d: number; t: number } = null;
   falls = 0; private tiron = 0; private borde = 0; private best = 1e9; private stuck = 0; pulling = 0; ghost = 0;
   private jumpWas = false; private jumpBuf = 0; private coyote = 0; private touchBuf = 0;
 
@@ -82,7 +85,7 @@ export class Game {
 
   load(i: number) {
     this.idx = i; this.scene = SCENES[i]; this.t = 0;
-    this.inter = []; this.hot = null; this.fox.on = false; this.fox.pose = 'pie'; this.fox.wet = 0; this.bolts = []; this.boltT = 6; this.lift = null; this.eyesT = 0; this.forceEyes = 0; this.sit = 0; this.grav = 1; this.carry = 0;
+    this.inter = []; this.hot = null; this.fox.on = false; this.fox.pose = 'pie'; this.fox.wet = 0; this.fox.luego = null; this.fox.mira = null; this.arrimo = null; this.bolts = []; this.boltT = 6; this.lift = null; this.eyesT = 0; this.forceEyes = 0; this.sit = 0; this.grav = 1; this.carry = 0;
     this.level = new Level(this.scene.level(this), 11 + i * 13);
     const s = this.scene.spawn, p = this.p;
     p.x = s.x; p.z = s.z; p.yaw = s.yaw; p.pitch = 0; p.vx = p.vy = p.vz = 0;
@@ -117,7 +120,8 @@ export class Game {
   touched(id: string) { return !!this.inter.find(i => i.id === id)?.done; }
   touch(i: Interact) {
     if (i.done && !i.again) return;
-    i.done = true; this.emit('tocar', { id: i.id, x: i.x, y: i.y, z: i.z });
+    i.done = true; if (i.arrima && Math.hypot(i.x - this.p.x, i.z - this.p.z) < i.r + 0.6) this.arrimo = { x: i.x, z: i.z, d: i.arrima, t: 1.2 };
+    this.emit('tocar', { id: i.id, x: i.x, y: i.y, z: i.z });
   }
   /** lo que el jugador no hizo, pasa igual */
   auto(id: string) { const i = this.inter.find(q => q.id === id); if (i && !i.done) this.touch(i); }
@@ -126,7 +130,8 @@ export class Game {
     this.bolts.push({ x, y, z, t: 0, power, seed: this.rng() * 1000, fin });
     this.emit('rayo', { x, y, z, v: power });
   }
-  foxTo(x: number, z: number, run = 0) { this.fox.tx = x; this.fox.tz = z; this.fox.run = run; if (this.fox.pose !== 'salta') this.fox.pose = 'pie'; }
+  /** `luego`: qué hace al llegar, y hacia dónde se queda mirando */
+  foxTo(x: number, z: number, run = 0, luego: PoseZorro | null = null, mira: number | null = null) { const f = this.fox; f.tx = x; f.tz = z; f.run = run; f.luego = luego; f.mira = mira; if (f.pose !== 'salta') f.pose = 'pie'; }
   foxAt(x: number, z: number) { const f = this.fox; f.on = true; f.x = f.tx = x; f.z = f.tz = z; f.y = this.level.floor(x, z); f.sp = 0; }
 
   step(dt: number, inp: Input) {
@@ -223,6 +228,8 @@ export class Game {
     if (wy !== null && p.y < wy - 0.12) p.inWater = true;
     const sp = (inp.run ? RUN : WALK) * (p.inWater ? 0.62 : 1) * (this.eyes > 0.5 ? 0.6 : 1) * lerp(1, 1.12, this.adult);
     let wx = (mx * cs + mz * sn) * sp, wz = (-mx * sn + mz * cs) * sp;
+
+    if (this.arrimo) { const a = this.arrimo, dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz); a.t -= dt; if (moving || a.t < 0 || d < a.d + 0.02) this.arrimo = null; else { const u = Math.min(1.9, (d - a.d) * 3.5) / d; wx = dx * u; wz = dz * u; } }
 
     // La cometa tira: a quien no hace nada, o a quien lleva mucho sin avanzar.
     const b = this.beat, goal = b?.goal; let pull = 0;
@@ -360,19 +367,21 @@ export class Game {
     let tx: number, ty: number, tz: number, f = 3;
     if (k.state === 'mano') {
       // si no hay adónde ir, o ya llegamos, se corre a un costado: alumbra sin tapar
-      const go = this.beat?.goal, near = !go || Math.hypot(go[0] - p.x, go[1] - p.z) < 4.5, w = p.yaw + 0.62, g = go && !near ? this.guide(go) : { x: -Math.sin(w), z: -Math.cos(w) };
+      const go = this.beat?.goal, near = !go || Math.hypot(go[0] - p.x, go[1] - p.z) < 4.5, w = p.yaw + (this.scene.place === 'cueva' ? 1.12 : 0.62), g = go && !near ? this.guide(go) : { x: -Math.sin(w), z: -Math.cos(w) };
       const roof = this.level.roofAt(p.x + g.x * 3, p.z + g.z * 3), s = p.shelter;
       const dist = lerp(5.2, 2.7, s), sway = noise(t * 0.5, 3) * (0.5 + this.env.viento);
       tx = p.x + g.x * dist + g.z * sway * 1.3; tz = p.z + g.z * dist - g.x * sway * 1.3;
       ty = p.y + lerp(3.5 + noise(t * 0.4, 8) * 0.6 + this.env.viento * 0.6, 1.5 + Math.sin(t * 1.3) * 0.08, s);
       if (roof !== null) ty = Math.min(ty, roof - 0.7);
       ty = Math.max(ty, this.level.ground(k.x, k.z) + 1.1);
+      if (this.flags.baja) { tx = this.flags.bx; tz = this.flags.bz; ty = this.level.ground(tx, tz) + 1.95; } // la cola encendida toca la leña
+      if (this.flags.iza) { tx = p.x + 0.4; tz = p.z - 2.2; ty = p.y + 5.5; }
     } else if (k.state === 'atado') {
       const a = this.flags; tx = a.kx ?? 0; ty = a.ky ?? 3; tz = a.kz ?? 0;
       tx += noise(t * 0.7, 1) * 0.35; ty += noise(t * 0.6, 2) * 0.3;
     } else { // libre o ido: una mancha roja altísima, adelante
-      const up = k.state === 'libre' ? 22 : 34; f = 0.5;
-      tx = p.x + (this.flags.kx ?? 6) + noise(t * 0.1, 1) * 9; ty = p.y + up + noise(t * 0.13, 2) * 5; tz = p.z - 46 + noise(t * 0.08, 7) * 8;
+      const up = this.flags.ku || (k.state === 'libre' ? 22 : 34); f = 0.5;
+      tx = p.x + (this.flags.kx ?? 6) + noise(t * 0.1, 1) * 9; ty = p.y + up + noise(t * 0.13, 2) * 5; tz = p.z - (this.flags.kd ?? 46) + noise(t * 0.08, 7) * 8;
     }
     k.vx = ease(k.vx + (tx - k.x) * f * dt, 0, 2.2, dt); k.vy = ease(k.vy + (ty - k.y) * f * dt, 0, 2.2, dt); k.vz = ease(k.vz + (tz - k.z) * f * dt, 0, 2.2, dt);
     const m = k.state === 'mano' ? 1 - Math.exp(-2.4 * dt) : 0;
@@ -381,14 +390,14 @@ export class Game {
   }
 
   private moveFox(dt: number) {
-    const f = this.fox; if (!f.on) return; f.t += dt;
+    const f = this.fox; if (!f.on) return; f.t += dt; if (f.luego && f.pose === 'pie' && Math.hypot(f.tx - f.x, f.tz - f.z) < 0.75 && f.sp < 0.5) { f.pose = f.luego; f.luego = null; }
     let dx = f.tx - f.x, dz = f.tz - f.z; const d = Math.hypot(dx, dz); if (d > 6) { const q = this.guide([f.tx, f.tz], f); dx = q.x * d; dz = q.z * d; }
     const want = d > 0.7 && (f.pose === 'pie' || f.pose === 'salta') ? (f.run ? 5.6 : 2.7) * clamp(d / 1.5, 0.3, 1) : 0;
     f.sp = ease(f.sp, want, 3, dt);
     if (d > 0.3 && f.sp > 0.05) {
       f.yaw += angDiff(f.yaw, Math.atan2(-dx, -dz)) * (1 - Math.exp(-5 * dt));
       f.x += dx / d * f.sp * dt; f.z += dz / d * f.sp * dt;
-    } else if (f.pose !== 'duerme' && f.pose !== 'echado') f.yaw += angDiff(f.yaw, Math.atan2(-(this.p.x - f.x), -(this.p.z - f.z))) * (1 - Math.exp(-1.5 * dt));
+    } else if (f.pose !== 'duerme' && f.pose !== 'echado') f.yaw += angDiff(f.yaw, f.mira ?? Math.atan2(-(this.p.x - f.x), -(this.p.z - f.z))) * (1 - Math.exp(-1.5 * dt));
     f.y = ease(f.y, this.level.floor(f.x, f.z), 12, dt);
   }
 }

@@ -144,7 +144,7 @@ vec3 tintaInterior(float h){ return mix(mix(vec3(.10,.16,.55),vec3(.06,.55,.60),
 `;
 
 export type Kind = 'cuerpo' | 'terreno' | 'cosa' | 'hoja' | 'pasto' | 'madera' | 'roca';
-export interface MatOpts { kind: Kind; color?: number; vertexColors?: boolean; ao?: boolean; paso?: number; side?: THREE.Side; glow?: number; cara?: boolean; paint?: THREE.Texture; map?: THREE.Texture; alphaTest?: number; far?: boolean; head?: string; begin?: string; uniforms?: Record<string, THREE.IUniform>; key?: string }
+export interface MatOpts { kind: Kind; color?: number; vertexColors?: boolean; ao?: boolean; paso?: number; side?: THREE.Side; glow?: number; cara?: boolean; paint?: THREE.Texture; map?: THREE.Texture; alphaTest?: number; far?: boolean; head?: string; begin?: string; uniforms?: Record<string, THREE.IUniform>; key?: string; /** agregados al dibujo de la superficie: declaraciones, y qué hacer con el color de base */ fhead?: string; frag?: string }
 
 export function paper(o: MatOpts): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: o.color ?? 0xffffff, vertexColors: !!o.vertexColors, side: o.side ?? THREE.FrontSide, map: o.map ?? null, alphaTest: o.alphaTest ?? 0 });
@@ -188,8 +188,9 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         #endif
         wp.xyz=deforma(wp.xyz,wn);
         mvPosition=viewMatrix*wp; gl_Position=projectionMatrix*mvPosition;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow;\n' + D + FRAG_HEAD)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow;\n' + D + FRAG_HEAD + (o.fhead ?? ''))
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+        ${o.frag ?? ''}
         vec3 N=normalize(vWN); vec3 V=normalize(uCam-vP); float pr=vPeri; float fz=clamp(vR/90.,0.,1.);
         #ifdef CUERPO
           vec3 qL=vL*uPaso; vec2 pl=plano(qL*.3,normalize(vLN)); float pap=mix(vPap,1.,clamp(uFluye*1.1-.3,0.,.75));
@@ -200,7 +201,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         #ifdef CURVAS
           float hh=vP.y*uPaso+(fbm3(vP.xz*.11)-.4)*1.5+(vn(vP.xz*1.9+vP.y*.7)-.5)*.16+(vn(vP.xz*7.+vP.y*3.)-.5)*.05*(1.-fz);
           hh+=uCorre*.075+uFluye*(.30+pr)*1.1*vn(vP.xz*.07+uTime*.035)+uFluye*pr*.55*sin(uTime*.31+vP.x*.07+vP.y*.5);
-          float aw=fwidth(hh); float sp=uSepara*(.10+pr*.9)*.17;
+          float aw=fwidth(hh); float sp=min(uSepara*(.10+pr*.9)*.17,aw*(3.+uRes.y*.010)); // nunca más ancha que un borde: en piso plano haría manchas
           capas=vec3(hoja(hh-sp,aw),hoja(hh,aw),hoja(hh+sp,aw));
           float ff=fract(hh); lineaI=(1.-smoothstep(0.,max(.05,aw*2.),ff))*(1.-smoothstep(.4,1.2,aw)); tinteI=h11(floor(hh)+3.);
           // cada hoja, un papel apenas distinto
@@ -219,7 +220,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
             float hv=qL.y*1.3+vn(pl*2.3)*1.6+vn(pl*9.)*.2+uCorre*.11+uFluye*(.3+pr)*.5*sin(uTime*.23+vP.y*.6); float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.22;
             capas=mix(vec3(1.),vec3(hoja(hv-sp,aw),hoja(hv,aw),hoja(hv+sp,aw)),.5*pap); lineaI=(1.-smoothstep(0.,max(.06,aw*2.),fract(hv)))*.8*(1.-smoothstep(.4,1.,aw)); tinteI=.8;
           #else
-            float hv=(vP.y*1.3+vn(pl*2.3)*.9+vn(pl*9.)*.12)*uPaso+uCorre*.11+uFluye*(.3+pr)*.6*sin(uTime*.23+vP.y*.4); float aw=fwidth(hv); float sp=uSepara*(.10+pr)*.22;
+            float hv=(vP.y*1.3+vn(pl*2.3)*.9+vn(pl*9.)*.12)*uPaso+uCorre*.11+uFluye*(.3+pr)*.6*sin(uTime*.23+vP.y*.4); float aw=fwidth(hv); float sp=min(uSepara*(.10+pr)*.22,aw*(3.+uRes.y*.010));
             capas=mix(vec3(1.),vec3(hoja(hv-sp,aw),hoja(hv,aw),hoja(hv+sp,aw)),.55); lineaI=(1.-smoothstep(0.,max(.06,aw*2.),fract(hv)))*.8*(1.-smoothstep(.4,1.,aw)); tinteI=h11(floor(hv)+1.);
           #endif
         #endif
@@ -240,7 +241,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         float cho=smoothstep(.55,.9,vn(vec2(dot(vP.xz,vec2(1.,.73))*2.6,vP.y*.22+uTime*.22)));
         diffuseColor.rgb*=1.-moj*(.24+.30*cho*pared); 
         // deshacerse: rombos que se van
-        if(uDeshace>.002){ float lv=exp2(floor(max(-1.,log2(vR/22.)))); vec4 rd=rombo(pl*.42/lv+lv*3.7); float hs=h21(rd.xy+17.); float cut=uDeshace*(.42+.72*min(pr,1.2))*smoothstep(3.,14.,vR)*1.06; float q=hs-cut; if(q<0.) discard; bri=smoothstep(.12,.0,q)*(smoothstep(.09,.0,rd.z)+.5*smoothstep(.035,.0,rd.w))*step(.001,cut); }
+        if(uDeshace>.002){ float lv=exp2(floor(max(-1.,log2(vR/22.)))); vec4 rd=rombo(pl*.42/lv+lv*3.7); float hs=h21(rd.xy+17.); float cut=uDeshace*(.42+.72*min(pr,1.2))*smoothstep(3.,14.,vR)*1.06; float q=hs-cut; if(q<0.) discard; bri=smoothstep(.12,.0,q)*(smoothstep(.09,.0,rd.z)+.5*smoothstep(.035,.0,rd.w))*step(.001,cut)*smoothstep(4.,13.,vR); }
       `)
       .replace('#include <normal_fragment_begin>', o.kind === 'hoja' || o.kind === 'pasto' ? 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;' : '#include <normal_fragment_begin>')
       .replace('#include <opaque_fragment>', /* glsl */`
