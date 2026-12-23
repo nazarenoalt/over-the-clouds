@@ -100,6 +100,26 @@ export function nubecita(seed = 3, N = 42, abajo = 0x5b6cc0, bultos: [number, nu
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g;
 }
+/** nube vista de costado: bollos redondos que se aprietan, claros donde les da el sol y lila en las juntas. Radio ~1, alto ~1.1, apoyada en y = 0 */
+export function cumulo(seed: number, det = 2, abajo = 0x9a92d6): G {
+  const r = rng(seed * 97 + 5), B: { x: number; y: number; z: number; R: number }[] = [{ x: 0, y: 0.30, z: 0, R: 0.56 }], n = 5 + seed % 2, g0 = r() * 6.28;
+  for (let i = 0; i < n; i++) { const a = g0 + i / n * 6.283 + (r() - 0.5) * 0.5, d = 0.52 + r() * 0.16; B.push({ x: Math.cos(a) * d, y: 0.10 + r() * 0.12, z: Math.sin(a) * d, R: 0.30 + r() * 0.13 }); }
+  for (let i = 0; i < 3; i++) { const a = g0 + 0.7 + i * 2.1 + r() * 0.6, d = 0.20 + r() * 0.16; B.push({ x: Math.cos(a) * d, y: 0.58 + r() * 0.16, z: Math.sin(a) * d, R: 0.27 + r() * 0.10 }); }
+  B.push({ x: (r() - 0.5) * 0.24, y: 0.90, z: (r() - 0.5) * 0.24, R: 0.21 + r() * 0.05 });
+  const pos: number[] = [], nor: number[] = [], cl: number[] = [], lila = new THREE.Color(abajo), crema = new THREE.Color(0xfff6e8), c = new THREE.Color();
+  B.forEach((b, bi) => {
+    const s = new THREE.IcosahedronGeometry(1, det).attributes.position, v: number[][] = [];
+    for (let i = 0; i < s.count; i++) { const x = s.getX(i), y = s.getY(i), z = s.getZ(i), k = 1 + (noise(x * 2.3 + bi * 7 + seed, y * 2.3 + z * 2.3) - 0.5) * 0.16; v.push([b.x + x * b.R * k, b.y + y * b.R * k * 0.92, b.z + z * b.R * k, x, y, z]); }
+    for (let i = 0; i < v.length; i += 3) {
+      const t = [v[i], v[i + 1], v[i + 2]]; if (t.every(p => p[1] < -0.12) || B.some((o, j) => j !== bi && t.every(p => Math.hypot(p[0] - o.x, (p[1] - o.y) / 0.92, p[2] - o.z) < o.R * 0.9))) continue;
+      for (const p of t) {
+        let junta = 0; B.forEach((o, j) => { if (j !== bi) junta = Math.max(junta, smooth(0.13, -0.02, Math.hypot(p[0] - o.x, (p[1] - o.y) / 0.92, p[2] - o.z) - o.R)); });
+        c.copy(lila).lerp(crema, smooth(-0.10, 0.72, p[1] * 0.8 + p[4] * 0.34)).multiplyScalar(1 - 0.12 * junta); c.lerp(lila, 0.55 * junta); pos.push(p[0], p[1], p[2]); nor.push(p[3], p[4], p[5]); cl.push(c.r, c.g, c.b);
+      }
+    }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); return g;
+}
 /** columnas de granito partidas a lo alto y a lo ancho: alto 1, radio 0.3 */
 export function torre(seed: number): G {
   const r = rng(seed * 131 + 17), gs: G[] = [], n = 2 + (seed % 3), jun = [0]; while (jun[jun.length - 1] < 0.93) jun.push(Math.min(1, jun[jun.length - 1] + 0.13 + r() * 0.17)); jun[jun.length - 1] = 1;

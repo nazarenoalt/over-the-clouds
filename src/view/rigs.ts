@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, lerp, rng, smooth } from '../core/math';
-import { ABRIGO, AMARILLO, CUERO, mallaBota, mallaCarrete, mallaMano, mallaPersona, mallaZorro, PIEL, ROJO, type Medidas, type PersonOpts } from './cuerpos';
+import { ABRIGO, AMARILLO, CUERO, mallaBota, mallaCara, mallaCarrete, mallaMano, mallaPersona, mallaZorro, PIEL, ROJO, type Medidas, type PersonOpts } from './cuerpos';
 import type { Malla } from './forma';
 import { curve, merge, rock, tint, tube, xf, type G } from './geo';
 import { paper, type MatOpts } from './materials';
@@ -22,6 +22,8 @@ export class Rig {
     this.pieles.push({ g, inv }); for (const n in this.j) if (n !== 'root') this.j[n].rotation.set(0, 0, 0); return this;
   }
   pieles: { g: Malla; inv: THREE.Matrix4[] }[] = [];
+  /** la boca y las cejas: contento, o inquieto si esa cara existe */
+  animo(inquieto: boolean) { if (this.meshes[2]) { this.meshes[1].visible = !inquieto; this.meshes[2].visible = inquieto; } return this; }
   layer(n: number) { for (const m of this.meshes) { m.layers.set(n); } return this; }
   /** puntos repartidos por la superficie, en coordenadas de cada articulación */
   sample(n: number, seed = 1) {
@@ -49,15 +51,15 @@ export const pairOf = (g: G, sep: number, open = 0.12) => merge([xf(g.clone(), {
 
 // ───────── personas ─────────
 export const NIÑO: PersonOpts = { h: 1.25, coat: AMARILLO, boot: AMARILLO, leg: 0x3a4668, hood: true, kid: true }, ADULTO: PersonOpts = { h: 1.78, coat: ABRIGO, boot: CUERO, leg: 0x6a554b, hood: false, kid: false };
-export function person(o: PersonOpts, mat: THREE.Material): Rig {
+export function person(o: PersonOpts, mat: THREE.Material, inquieto = false): Rig {
   const k = o.h / 1.25, R = new Rig(mat), a = o.kid ? 0 : 1; // proporciones: cabeza grande si es chico
   const hip = lerp(0.5, 0.58, a) * k, sh = lerp(0.36, 0.335, a) * k, hd = lerp(0.115, 0.082, a) * k, w = lerp(1, 0.9, a) * k, leg = hip / 2, M: Medidas = { k, hip, sh, hd, w, leg };
   R.joint('hips', 'root', 0, hip, 0).joint('chest', 'hips', 0, 0.06 * k, 0).joint('neck', 'chest', 0, sh, 0);
   for (const [s, n] of [[-1, 'L'], [1, 'R']] as const) R.joint('arm' + n, 'chest', s * 0.105 * w, sh - 0.05 * k, 0).joint('fore' + n, 'arm' + n, 0, -0.17 * k, 0).joint('leg' + n, 'hips', s * 0.062 * w, 0, 0).joint('shin' + n, 'leg' + n, 0, -leg + 0.02 * k, 0);
-  R.esculpir(() => { R.j.armL.rotation.z = -1.05; R.j.armR.rotation.z = 1.05; R.j.legL.rotation.z = -0.13; R.j.legR.rotation.z = 0.13; }, m => mallaPersona(o, M, m));
+  const abrir = () => { R.j.armL.rotation.z = -1.05; R.j.armR.rotation.z = 1.05; R.j.legL.rotation.z = -0.13; R.j.legR.rotation.z = 0.13; }; R.esculpir(abrir, m => mallaPersona(o, M, m)).esculpir(abrir, m => mallaCara(o, M, m, 'contento')); if (inquieto) { R.esculpir(abrir, m => mallaCara(o, M, m, 'inquieto')); R.animo(false); }
   R.root.userData.k = k; R.root.userData.cara = [hip + 0.06 * k + sh, hd]; return R;
 }
-export function posePerson(R: Rig, m: 'quieto' | 'camina' | 'corre' | 'sentado' | 'salta', t: number, o: { bow?: number; hand?: number; reach?: number; baja?: number } = {}) {
+export function posePerson(R: Rig, m: 'quieto' | 'camina' | 'corre' | 'sentado' | 'salta', t: number, o: { bow?: number; hand?: number; reach?: number; baja?: number; ver?: number } = {}) {
   const j = R.j, k = R.root.userData.k as number; const hp = j.hips.userData.p as THREE.Vector3;
   for (const n in j) if (n !== 'root') j[n].rotation.set(0, 0, 0); j.hips.position.copy(hp);
   const br = Math.sin(t * 1.6) * 0.02;
@@ -72,7 +74,8 @@ export function posePerson(R: Rig, m: 'quieto' | 'camina' | 'corre' | 'sentado' 
     const q = (t * 0.9) % 1, a = Math.sin(q * Math.PI); j.hips.position.y += a * 0.3 * k - (1 - smooth(0, 0.12, q) * smooth(1, 0.88, q)) * 0.09 * k;
     for (const [n, s] of [['L', -1], ['R', 1]] as const) { j['arm' + n].rotation.set(0.3, 0, s * lerp(0.5, 2.5, a)); j['leg' + n].rotation.set(0.35 * a * (s > 0 ? 1 : -0.4), 0, s * 0.18 * a); j['shin' + n].rotation.x = -0.9 * a * (s > 0 ? 1 : 0.5); }
     j.neck.rotation.x = 0.25 * a;
-  } else { j.chest.rotation.x = br; j.armL.rotation.z = -0.1; j.armR.rotation.z = 0.1; if (o.hand) { j.armR.rotation.set(1.5 * o.hand, 0, 0.18); j.foreR.rotation.x = 0.55 * o.hand; j.neck.rotation.x = 0.22 * o.hand; } if (o.reach) { j.armL.rotation.set(1.5 * o.reach, 0, -0.1); } }
+  } else { j.chest.rotation.x = br; j.armL.rotation.z = -0.1; j.armR.rotation.z = 0.1; if (o.hand) { j.armR.rotation.set(1.5 * o.hand, 0, 0.18); j.foreR.rotation.x = 0.55 * o.hand; j.neck.rotation.x = 0.22 * o.hand; } if (o.reach) { j.armL.rotation.set(1.5 * o.reach, 0, -0.1); }
+    if (o.ver) { const e = o.ver; for (const [n, s] of [['L', -1], ['R', 1]] as const) { j['arm' + n].rotation.set(1.02 * e, 0, s * lerp(0.1, 0.34, e)); j['fore' + n].rotation.set(1.32 * e, 0, -s * 0.2 * e); } j.neck.rotation.x = -0.16 * e; } } // se mira las dos manos
 }
 
 // ───────── zorro ─────────
@@ -100,7 +103,10 @@ export function poseFox(R: Rig, m: 'pie' | 'camina' | 'corre' | 'echado' | 'duer
     j.neck.rotation.x = -0.42; j.head.rotation.set(-0.36 + Math.sin(t * 0.6) * 0.04, look + Math.sin(t * 0.43) * 0.06, Math.sin(t * 0.31) * 0.07);
     Q1.setFromEuler(E1.set(th, 0, 0, 'XYZ')); for (const [n, y, x] of [['tail', 0.55, 0.42], ['tail2', 1.45, 0.06], ['tail3', 2.35 + Math.sin(t * 0.9) * 0.16, -0.02]] as const) { Q2.setFromEuler(E1.set(x, y, 0, 'YXZ')); j[n].quaternion.copy(Q1.invert()).multiply(Q2); Q1.copy(Q2); }
   } else if (m === 'sacude') { const s = Math.sin(t * 24); B.rotation.z = s * 0.2; j.neck.rotation.z = Math.sin(t * 24 + 1) * 0.42; j.neck.rotation.x = -0.5; j.head.rotation.z = Math.sin(t * 24 + 2) * 0.5; tail(0.2, 0, 0.8, 24); }
-  else { B.position.y += Math.sin(t * 1.5) * 0.004; j.neck.rotation.x = 0.1; j.head.rotation.set(Math.sin(t * 0.6) * 0.06, look + Math.sin(t * 0.43) * 0.12, Math.sin(t * 0.31) * 0.09); tail(0.55, 0, 0.12, 1.7); }
+  else { // de tres cuartos y con las patas separadas: de frente se cuentan las cuatro
+    const q = 0.44; B.position.y += Math.sin(t * 1.5) * 0.004; B.rotation.y = q; j.neck.rotation.set(0.1, -q * 0.5, 0); j.head.rotation.set(Math.sin(t * 0.6) * 0.06, look - q * 0.5 + Math.sin(t * 0.43) * 0.12, Math.sin(t * 0.31) * 0.09); tail(0.55, 0.3, 0.12, 1.7);
+    for (const [n, x, z] of [['FL', 0.12, -0.03], ['FR', -0.12, 0.05], ['BL', -0.2, -0.09], ['BR', 0.16, 0.11]] as const) { j['l' + n].rotation.set(x, 0, z); j['s' + n].rotation.x = -x * 0.5; }
+  }
 }
 
 // ───────── cometa ─────────
@@ -121,7 +127,8 @@ export function cup(): G {
 export function log(L = 2.1, R = 0.27): G {
   const r = rng(5), c = curve([[0, R * 0.8, -L / 2], [0.05, R * 0.86, 0], [-0.03, R * 0.8, L / 2]], 8), g = tube(c, c.map((_, i) => R * (1 + (r() - 0.5) * 0.12 + (i === 0 || i === 8 ? 0.02 : 0))), 14, 0.1);
   const parts = [tint(g, 0x7d5a43)]; for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const a = R * (0.96 - i * 0.16); parts.push(tint(xf(new THREE.CircleGeometry(a, 20), { r: [0, s > 0 ? 0 : Math.PI, 0], p: [s > 0 ? -0.03 : 0, R * 0.82, s * (L / 2 + 0.004 + i * 0.004)] }), i % 2 ? 0xb98a5e : 0xe0ba85)); }
-  parts.push(tint(tube([[0.1, R * 1.4, 0.3], [0.32, R * 2.1, 0.42], [0.38, R * 2.7, 0.44]], [0.06, 0.045, 0.03], 6), 0x7d5a43)); return merge(parts);
+  // el muñón de una rama, cortado a ras
+  parts.push(tint(tube([[0.08, R * 1.3, 0.34], [0.17, R * 1.95, 0.4]], [0.075, 0.062], 9), 0x7d5a43), tint(xf(new THREE.CircleGeometry(0.056, 12), { r: [-Math.PI / 2 + 0.3, 0, -0.42], p: [0.172, R * 1.97, 0.401] }), 0xe0ba85)); return merge(parts);
 }
 export function stump(): G { const parts = [tint(tube([[0, -0.2, 0], [0, 0.1, 0], [0.01, 0.55, 0.01]], [0.42, 0.3, 0.27], 13, 0.25), 0x7d5a43)]; for (let i = 0; i < 6; i++) parts.push(tint(xf(new THREE.CircleGeometry(0.262 * (1 - i * 0.16), 18), { r: [-Math.PI / 2, 0, 0], p: [0.01, 0.553 + i * 0.004, 0.01] }), i % 2 ? 0xb98a5e : 0xe0ba85)); for (let i = 0; i < 4; i++) parts.push(tint(xf(new THREE.TorusGeometry(0.292, 0.009, 5, 20), { r: [Math.PI / 2 + 0.06 * (i % 2 ? 1 : -1), 0, i], p: [0, 0.36 + i * 0.018, 0] }), 0xf4e7c8)); return merge(parts); }
 export function firepit(): { stones: G; ash: G; sticks: G } {

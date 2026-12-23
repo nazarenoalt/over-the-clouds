@@ -144,13 +144,13 @@ vec3 tintaInterior(float h){ return mix(mix(vec3(.10,.16,.55),vec3(.06,.55,.60),
 `;
 
 export type Kind = 'cuerpo' | 'terreno' | 'cosa' | 'hoja' | 'pasto' | 'madera' | 'roca';
-export interface MatOpts { kind: Kind; color?: number; vertexColors?: boolean; ao?: boolean; paso?: number; side?: THREE.Side; glow?: number; cara?: boolean; paint?: THREE.Texture; map?: THREE.Texture; alphaTest?: number; far?: boolean; /** suelo de nube: las partes claras traen un poco de luz propia */ nube?: boolean; head?: string; begin?: string; uniforms?: Record<string, THREE.IUniform>; key?: string; /** agregados al dibujo de la superficie: declaraciones, y qué hacer con el color de base */ fhead?: string; frag?: string }
+export interface MatOpts { kind: Kind; color?: number; vertexColors?: boolean; ao?: boolean; paso?: number; side?: THREE.Side; glow?: number; cara?: boolean; paint?: THREE.Texture; map?: THREE.Texture; alphaTest?: number; far?: boolean; /** suelo de nube: las partes claras traen un poco de luz propia */ nube?: boolean; /** sin hojas a la vista: un solo bollo de papel */ liso?: boolean; head?: string; begin?: string; uniforms?: Record<string, THREE.IUniform>; key?: string; /** agregados al dibujo de la superficie: declaraciones, y qué hacer con el color de base */ fhead?: string; frag?: string }
 
 export function paper(o: MatOpts): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: o.color ?? 0xffffff, vertexColors: !!o.vertexColors, side: o.side ?? THREE.FrontSide, map: o.map ?? null, alphaTest: o.alphaTest ?? 0 });
   const uPaso = { value: o.paso ?? 1 }, uCara = { value: o.cara ? 1 : 0 }, uGlow = { value: o.glow ?? (o.nube ? 0.4 : 0) };
   m.userData.uGlow = uGlow; m.userData.uCara = uCara;
-  const D = `${o.ao ? '#define TIENE_AO\n' : ''}${o.kind === 'hoja' ? '#define HOJA\n' : ''}${o.kind === 'pasto' ? '#define PASTO\n' : ''}${o.kind === 'terreno' || o.kind === 'roca' ? '#define CURVAS\n' : ''}${o.kind === 'terreno' ? '#define SUELO\n' : ''}${o.kind === 'madera' ? '#define VETA\n' : ''}${o.cara ? '#define CARA\n' : ''}${o.kind === 'cuerpo' ? '#define CUERPO\n' : ''}${o.far ? '#define LEJOS\n' : ''}${o.nube ? '#define NUBE\n' : ''}`;
+  const D = `${o.ao ? '#define TIENE_AO\n' : ''}${o.kind === 'hoja' ? '#define HOJA\n' : ''}${o.kind === 'pasto' ? '#define PASTO\n' : ''}${o.kind === 'terreno' || o.kind === 'roca' ? '#define CURVAS\n' : ''}${o.kind === 'terreno' ? '#define SUELO\n' : ''}${o.kind === 'madera' ? '#define VETA\n' : ''}${o.cara ? '#define CARA\n' : ''}${o.kind === 'cuerpo' ? '#define CUERPO\n' : ''}${o.far ? '#define LEJOS\n' : ''}${o.nube ? '#define NUBE\n' : ''}${o.liso ? '#define LISO\n' : ''}`;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uPaso, uCara, uGlow }, o.uniforms ?? {});
     if (o.head) s.vertexShader = s.vertexShader.replace('void main() {', o.head + '\nvoid main() {');
@@ -197,6 +197,14 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         #else
           vec2 pl=plano(vP,N);
         #endif
+        #ifdef NUBE
+          // piso de nube: bollos recortados, cada uno delante del que sigue; claros en el lomo y lila donde apoyan
+          { float esN=smoothstep(.20,.42,diffuseColor.b)*(1.-smoothstep(40.,130.,vR)); if(esN>.01){ float so=0.,pe=0.,fi=0.;
+            for(int o=0;o<2;o++){ float es=o==0?.60:1.70; vec2 bp=vP.xz*es+float(o)*7.3; float wn=.10+.05*float(o); bp+=(vec2(vn(vP.xz*2.1+3.),vn(vP.xz*2.1+31.))-.5)*wn; vec2 bi=floor(bp); float z0=-1e6,t=1.,l=0.;
+              for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 q=bi+vec2(i,j); vec2 c=q+.3+.4*h22(q); float R=.94+.20*h21(q+5.); vec2 e=bp-c; float d=length(e)/R; if(d<1.&&c.y>z0){ z0=c.y; t=d; l=-e.y/R; } }
+              float an=fwidth(bp.x)+fwidth(bp.y),w=(o==0?1.:.6)*(1.-smoothstep(.30,1.1,an)); so+=w*smoothstep(.0,.92,l); fi+=w*smoothstep(1.-max(.13,an*1.3),1.,t)*smoothstep(.1,.7,l); pe+=w; }
+            if(pe>.01){ float ap=esN*min(pe,1.); so/=pe; diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.56,.55,.88),vec3(1.13,1.04,.96),so),ap); diffuseColor.rgb+=vec3(.12,.09,.05)*min(fi,1.)*ap; } } }
+        #endif
         float bri=0.; vec3 capas=vec3(1.); float lineaI=0.; float haloI=0.; float tinteI=.3;
         #ifdef CURVAS
           float hh=vP.y*uPaso+(fbm3(vP.xz*.11)-.4)*1.5+(vn(vP.xz*1.9+vP.y*.7)-.5)*.16+(vn(vP.xz*7.+vP.y*3.)-.5)*.05*(1.-fz);
@@ -233,9 +241,16 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         #ifdef PASTO
           capas=vec3(1.); lineaI=.0; diffuseColor.rgb*=vTin.rgb;
         #endif
+        #ifdef LISO
+          capas=vec3(1.);
+        #endif
         diffuseColor.rgb*=capas;
         // fibra del papel
-        float fib=(vn(pl*vec2(46.,7.))-.5)*.11+(vn(pl*vec2(6.,38.))-.5)*.07; diffuseColor.rgb*=1.+fib*(1.-smoothstep(4.,26.,vR));
+        float fib=(vn(pl*vec2(46.,7.))-.5)*.11+(vn(pl*vec2(6.,38.))-.5)*.07;
+        #if defined(LISO) || defined(NUBE)
+          fib*=.35;
+        #endif
+        diffuseColor.rgb*=1.+fib*(1.-smoothstep(4.,26.,vR));
         // pliegues en rombo
         vec4 rb=rombo(pl*.42+vec2(0.,uCorre*.02)); float pli=(smoothstep(.035,.0,rb.z)+.5*smoothstep(.02,.0,rb.w))*(1.-smoothstep(.03,.12,fwidth(pl.x)+fwidth(pl.y)));
         diffuseColor.rgb*=1.-.22*pli*clamp(uFluye*1.2-.25,0.,1.)*clamp(pr*1.3-.2,0.,1.)*(1.-fz);
@@ -268,7 +283,11 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
           outgoingLight+=(baseC*1.35+.012)*uLuzC[i]*at*nl; }
         // charcos y brillo de papel mojado
         #ifndef PASTO
-        { float fr=pow(1.-max(dot(N,V),0.),4.); float ch=smoothstep(.93,.99,N.y)*smoothstep(.56,.66,vn(vP.xz*.55+3.)); float s=uWet*vAO*(fr*.34+ch*(.26+.6*fr)); 
+        { float fr=pow(1.-max(dot(N,V),0.),4.); float ch=smoothstep(.93,.99,N.y)*smoothstep(.56,.66,vn(vP.xz*.55+3.)); 
+          #ifndef SUELO
+            ch*=.15; // la piedra brilla, pero no hace charco
+          #endif
+          float s=uWet*vAO*(fr*.34+ch*(.26+.6*fr)); 
           if(s>.01){ vec3 rn=N; rn.xz+=(vn(vP.xz*5.+uTime*1.5)-.5)*.10*uGota; vec3 rd=reflect(-V,normalize(rn)); rd.y=abs(rd.y); outgoingLight=mix(outgoingLight,skyBase(rd)*mix(vec3(.62),baseC+.35,.5)+uSunC*uSunI*.5*pow(max(dot(rd,uSunD),0.),24.),clamp(s,0.,.75)); } }
         #endif
         #ifdef NUBE

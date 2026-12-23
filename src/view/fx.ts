@@ -63,7 +63,9 @@ export class Thread {
 }
 /** Pinturas de la cueva: signos sencillos, sin pertenecer a ningún pueblo. Al tocarlas, caminan. */
 export class Painting {
-  c = document.createElement('canvas'); x: CanvasRenderingContext2D; tex: THREE.CanvasTexture; on = 0; last = -1;
+  c = document.createElement('canvas'); x: CanvasRenderingContext2D; tex: THREE.CanvasTexture; on = 0; last = -1; private cara: HTMLCanvasElement | null = null;
+  /** la pintura no se sale de la cara plana de la piedra: `t` son sus triángulos, en puntos del dibujo */
+  recortar(t: number[]) { const c = this.cara = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 768; c.height = 512; g.lineWidth = 2; g.lineJoin = 'round'; for (let i = 0; i < t.length; i += 6) { g.beginPath(); g.moveTo(t[i], t[i + 1]); g.lineTo(t[i + 2], t[i + 3]); g.lineTo(t[i + 4], t[i + 5]); g.closePath(); g.fill(); g.stroke(); } this.draw(0); }
   constructor(public v: number) { this.c.width = 768; this.c.height = 512; this.x = this.c.getContext('2d')!; this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4; this.draw(0); }
   private rnd(i: number) { const s = Math.sin(i * 127.1 + this.v * 31.7) * 43758.5453; return s - Math.floor(s); }
   private person(x: number, y: number, s: number, col: string, ph: number, o: { arm?: number; sit?: boolean; bow?: number; borde?: string; gira?: boolean } = {}) {
@@ -85,7 +87,7 @@ export class Painting {
     if (this.v === 0) {
       [[92, 118, 1.25, -0.2, RO, true], [205, 82, 1.1, 0.15, OC, true], [118, 268, 1.05, 0.3, BL, false], [648, 118, 1.2, 0.2, RO, true], [560, 78, 1, -0.25, BL, false], [690, 268, 1.1, 0.35, OC, true], [612, 396, 1.15, -0.1, RO, false], [92, 402, 1.1, -0.35, OC, false]].forEach(([x, y, s, r, c, n]) => this.hand(x as number, y as number, s as number, r as number, c as string, n as boolean));
       // la mano de su tamaño, a su altura
-      const pu = 0.75 + 0.25 * Math.sin(t * 1.4); if (on < 0.5) { g.fillStyle = `rgba(255,214,130,${0.13 * pu})`; g.beginPath(); g.arc(384, 372, 84, 0, 7); g.fill(); } this.hand(384, 392, 1.02, 0, on > 0.1 ? '#ffd75e' : '#f6b81c', false, 1);
+      const pu = 0.75 + 0.25 * Math.sin(t * 1.4); if (on < 0.5) { g.fillStyle = `rgba(255,214,130,${0.13 * pu})`; g.beginPath(); g.arc(384, 372, 84, 0, 7); g.fill(); } if (on > 0.02) { g.save(); g.shadowColor = '#ffdf8a'; g.shadowBlur = 34 * on * (0.8 + 0.2 * pu); for (let k = 0; k < 3; k++) this.hand(384, 394, 1.02 + 0.3 * on, 0, '#ffedb4', false, 1); g.restore(); } this.hand(384, 392, 1.02, 0, on > 0.1 ? '#f2a21c' : '#f6b81c', false, 1);
       this.person(330 + (m * 9) % 120, 236, 1.02, NI, m * 5, { arm: 1, borde: '#4a2c22' }); this.kite(452 + (m * 9) % 120, 106 + Math.sin(m) * 8, 1.05, RO, m * 1.4, 358 + (m * 9) % 120, 158);
     } else if (this.v === 1) {
       this.cloud(560, 92, 1.55, m, on); g.strokeStyle = '#f3d27a'; g.lineWidth = 8; g.lineJoin = 'round'; g.beginPath(); g.moveTo(520, 160); g.lineTo(492, 214); g.lineTo(530, 224); g.lineTo(500, 292); g.stroke();
@@ -97,7 +99,7 @@ export class Painting {
       g.strokeStyle = OC; g.lineWidth = 7; g.beginPath(); for (let x = 20; x < 750; x += 12) g.lineTo(x, 450 + Math.sin(x * 0.03) * 5); g.stroke(); this.hand(694, 150, 1.15, 0.2, BL, false); this.hand(70, 110, 1.05, -0.2, OC, true);
     }
     // el tiempo se comió pedacitos de pintura
-    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 520; i++) { g.globalAlpha = 0.55; g.beginPath(); g.arc(this.rnd(i) * W, this.rnd(i + 900) * H, this.rnd(i + 400) * 3.4, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; this.tex.needsUpdate = true;
+    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 520; i++) { g.globalAlpha = 0.55; g.beginPath(); g.arc(this.rnd(i) * W, this.rnd(i + 900) * H, this.rnd(i + 400) * 3.4, 0, 7); g.fill(); } g.globalAlpha = 1; if (this.cara) { g.globalCompositeOperation = 'destination-in'; g.drawImage(this.cara, 0, 0); } g.globalCompositeOperation = 'source-over'; this.tex.needsUpdate = true;
   }
   update(t: number, target: number, dt: number) { this.on += (target - this.on) * Math.min(1, dt * 0.9); if (t - this.last > 1 / 11) { this.last = t; this.draw(t); } }
 }

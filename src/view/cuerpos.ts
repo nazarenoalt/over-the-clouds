@@ -40,6 +40,27 @@ export function mallaBota(hex: number, borde: number, suela: number, cuero: bool
 // ───────── personas ─────────
 export interface PersonOpts { h: number; coat: number; boot: number; leg: number; hood: boolean; kid: boolean }
 export interface Medidas { k: number; hip: number; sh: number; hd: number; w: number; leg: number }
+/** la cabeza sin pelo: la piel de la cara y dónde se apoyan los rasgos */
+function cabeza(piel: E, g: boolean, hd: number) {
+  const H = (x: number, y: number, z: number): P3 => [x * hd, y * hd, z * hd], V = (a: number, b: number) => g ? a : b;
+  piel.parte({ j: 'neck', c: PIEL, papel: 0.08, kj: 0.28 * hd }).ovalo(H(0, 0.99, 0.0), H(0.82, 0.95, 0.85)).ovalo(H(0, g ? 0.6 : 0.5, -0.24), H(g ? 0.62 : 0.55, g ? 0.49 : 0.5, 0.58)).cono(H(0, -0.3, 0.05), H(0, 0.4, 0), V(0.4, 0.45) * hd, V(0.4, 0.43) * hd);
+  if (!g) for (const s of SEN) piel.ovalo(H(s * 0.85, 0.9, 0.06), H(0.1, 0.23, 0.15), { k: 0.05 * hd, rot: [0.15, s * 0.3, 0] });
+  for (const s of SEN) piel.ovalo(H(s * 0.4, g ? 0.64 : 0.68, -0.5), H(0.28, g ? 0.25 : 0.2, g ? 0.26 : 0.22), { k: 0.22 * hd }).ovalo(H(s * 0.46, 0.63, -0.72), H(0.22, 0.15, 0.2), { pinta: true, c: g ? 0xdb7f60 : 0xc88560, borde: 0.3 * hd });
+  if (!g) piel.cono(H(0, 0.98, -0.8), H(0, 0.76, -0.88), 0.055 * hd, 0.085 * hd, { k: 0.1 * hd }).ovalo(H(0, 0.12, -0.6), H(0.6, 0.5, 0.5), { pinta: true, c: 0xa9765a, borde: 0.4 * hd }); // un poco de sombra en el mentón
+  else piel.ovalo(H(0, 0.8, -0.85), H(0.1, 0.085, 0.115), { k: 0.1 * hd });
+  piel.ovalo(H(0, 0.79, -0.95), H(0.13, 0.1, 0.1), { pinta: true, c: 0xd98a66, borde: 0.14 * hd });
+  const en = (x: number, y: number, hondo = 0): P3 => { const q = piel.toca('neck', H(x, y, -2.2), [0, 0, 1]); return [q[0], q[1], q[2] + hondo * hd]; };
+  return { en, oy: g ? 0.98 : 1.0, oe: g ? 1 : 0.76, ox: g ? 0.315 : 0.29 };
+}
+/** la boca y las cejas: `inquieto` mira lo que no entiende; `contento` sonríe con ganas */
+export function mallaCara(o: PersonOpts, m: Medidas, marco: (j: string) => THREE.Matrix4, animo: 'contento' | 'inquieto'): Malla {
+  return una(`cara${animo}${o.kid}${o.h}`, () => {
+    const { hd } = m, g = o.kid, piel = new Escultura(marco), det = new Escultura(marco), { en, oy } = cabeza(piel, g, hd), ce = g ? 0 : -0.045, by = g ? 0.447 : 0.41, C = animo === 'contento', R = (...q: number[]) => q.map(v => v * hd);
+    for (const s of SEN) { const Y = C ? [0.262, 0.318, 0.24] : [0.325, 0.275, 0.165]; det.parte({ j: 'neck', c: PELO, papel: 0, kj: 0.02 * hd }).cadena([0.17, 0.31, 0.46].map((x, i) => en(s * x, oy + Y[i] + ce)), g ? R(0.022, 0.03, 0.014) : R(0.03, 0.036, 0.016)); }
+    const boca = det.parte({ j: 'neck', c: 0x7c372c, papel: 0, kj: 0.02 * hd }); if (C) boca.cadena([[-0.275, 0.135], [-0.15, 0.024], [0, -0.018], [0.15, 0.024], [0.275, 0.135]].map(([x, y]) => en(x, by + y)), R(0.015, 0.027, 0.032, 0.027, 0.015)); else boca.cadena([[-0.12, -0.012], [0, 0.022], [0.12, -0.012]].map(([x, y]) => en(x, by + y)), R(0.017, 0.022, 0.017));
+    return det.malla(0.003 * (g ? 1 : 1.3), { ao: 0.004, sombra: 0.1, nitido: true });
+  });
+}
 /** marco(j): dónde está cada hueso en la pose de esculpir (brazos abiertos) */
 export function mallaPersona(o: PersonOpts, m: Medidas, marco: (j: string) => THREE.Matrix4): Malla {
   return una(`persona${o.kid}${o.coat}${o.h}`, () => {
@@ -80,20 +101,9 @@ export function mallaPersona(o: PersonOpts, m: Medidas, marco: (j: string) => TH
       cap.parte({ j: 'chest', c: o.coat, k: 0.03 * k, kj: 0.035 * k, papel: 0.9, rug: (x, y, z) => k * 0.0035 * seno(Math.atan2(x, z) * 9 + y / k * 20) }).aro(22, a => [Math.cos(a) * (0.083 + 0.014 * at(a)) * w, sh + (-0.02 + 0.03 * at(a) - 0.05 * del(a)) * k, 0.01 * k + seno(a) * (0.078 + 0.03 * at(a)) * w], 0.024 * k).ovalo([0, sh - 0.042 * k, 0.094 * k], [0.092 * w, 0.07 * k, 0.046 * k]);
       cap.parte({ j: 'chest', c: AMARILLO, k: 0.006 * k, kj: 0.03 * k, papel: 0.7 }).aro(22, a => [Math.cos(a) * (0.066 + 0.012 * at(a)) * w, sh + (0.001 + 0.034 * at(a) - 0.052 * del(a)) * k, 0.008 * k + seno(a) * (0.067 + 0.028 * at(a)) * w], 0.0185 * k);
     }
-    // la cara: poca cosa, tranquila
-    const oy = g ? 0.98 : 1.0, oe = g ? 1 : 0.76, ox = g ? 0.315 : 0.29;
-    piel.parte({ j: 'neck', c: PIEL, papel: 0.08, kj: 0.28 * hd }).ovalo(H(0, 0.99, 0.0), H(0.82, 0.95, 0.85)).ovalo(H(0, g ? 0.6 : 0.5, -0.24), H(g ? 0.62 : 0.55, g ? 0.49 : 0.5, 0.58)).cono(H(0, -0.3, 0.05), H(0, 0.4, 0), V(0.4, 0.45) * hd, V(0.4, 0.43) * hd);
-    if (!g) for (const s of SEN) piel.ovalo(H(s * 0.85, 0.9, 0.06), H(0.1, 0.23, 0.15), { k: 0.05 * hd, rot: [0.15, s * 0.3, 0] });
-    for (const s of SEN) piel.ovalo(H(s * 0.4, g ? 0.64 : 0.68, -0.5), H(0.28, g ? 0.25 : 0.2, g ? 0.26 : 0.22), { k: 0.22 * hd }).ovalo(H(s * 0.46, 0.63, -0.72), H(0.22, 0.15, 0.2), { pinta: true, c: g ? 0xdb7f60 : 0xc88560, borde: 0.3 * hd });
-    if (!g) piel.cono(H(0, 0.98, -0.8), H(0, 0.76, -0.88), 0.055 * hd, 0.085 * hd, { k: 0.1 * hd }).ovalo(H(0, 0.12, -0.6), H(0.6, 0.5, 0.5), { pinta: true, c: 0xa9765a, borde: 0.4 * hd }); // un poco de sombra en el mentón
-    else piel.ovalo(H(0, 0.8, -0.85), H(0.1, 0.085, 0.115), { k: 0.1 * hd });
-    piel.ovalo(H(0, 0.79, -0.95), H(0.13, 0.1, 0.1), { pinta: true, c: 0xd98a66, borde: 0.14 * hd });
-    const en = (x: number, y: number, hondo: number): P3 => { const q = piel.toca('neck', H(x, y, -2.2), [0, 0, 1]); return [q[0], q[1], q[2] + hondo * hd]; }, rad = [0.013, 0.022, 0.022, 0.013].map(v => v * hd), oj = [en(-ox, oy, 0.035), en(ox, oy, 0.035)];
-    SEN.forEach((s, i) => {
-      det.parte({ j: 'neck', c: OJO, papel: 0 }).ovalo(oj[i], H(0.102 * oe, 0.15 * oe, 0.06), { rot: [-0.05, s * -0.38, 0] }); const br = en(s * ox + 0.03, oy + 0.062 * oe, 0); det.parte({ j: 'neck', c: 0xffffff, papel: 0 }).ovalo([br[0], br[1], br[2] - 0.02 * hd], H(0.026 * oe + 0.004, 0.03 * oe + 0.004, 0.016));
-      const ce = g ? 0 : -0.045; det.parte({ j: 'neck', c: PELO, papel: 0, kj: 0.02 * hd }).cadena([en(s * 0.17, oy + 0.255 + ce, 0), en(s * 0.31, oy + 0.292 + ce, 0), en(s * 0.46, oy + 0.215 + ce, 0)], g ? [0.022 * hd, 0.03 * hd, 0.014 * hd] : [0.03 * hd, 0.036 * hd, 0.016 * hd]);
-    });
-    const by = g ? 0.447 : 0.41; det.parte({ j: 'neck', c: 0x8c4537, papel: 0, kj: 0.02 * hd }).cadena([en(-0.2, by + V(0.066, 0.082), 0), en(-0.08, by, 0), en(0.08, by, 0), en(0.2, by + V(0.066, 0.082), 0)], rad);
+    // la cara: poca cosa, tranquila. La boca y las cejas van aparte, en `mallaCara`
+    const { en, oy, oe, ox } = cabeza(piel, g, hd), oj = [en(-ox, oy, 0.035), en(ox, oy, 0.035)];
+    SEN.forEach((s, i) => { det.parte({ j: 'neck', c: OJO, papel: 0 }).ovalo(oj[i], H(0.102 * oe, 0.15 * oe, 0.06), { rot: [-0.05, s * -0.38, 0] }); const br = en(s * ox + 0.03, oy + 0.062 * oe, 0); det.parte({ j: 'neck', c: 0xffffff, papel: 0 }).ovalo([br[0], br[1], br[2] - 0.02 * hd], H(0.026 * oe + 0.004, 0.03 * oe + 0.004, 0.016)); });
     if (!g) { // el pelo suelto, corrido por el viento, con una mecha clara
       const hebra = (x: number, y: number, z: number) => hd * 0.022 * seno(Math.atan2(x, z) * 15 + y / hd * 2.6 + seno(y / hd * 3)) * smooth(0.25, 0.7, Math.hypot(x, z) / hd);
       pelo.parte({ j: 'neck', c: PELO, papel: 0.7, kj: 0.16 * hd, rug: hebra }).ovalo(H(0, 1.22, 0.1), H(0.94, 0.9, 1)).ovalo(H(0, 0.72, 0.42), H(0.8, 0.86, 0.62)).ovalo(H(0, 0.6, -0.74), H(0.92, 0.86, 0.86), { resta: true, k: 0.1 * hd }).ovalo(H(0, 0.35, 0.1), H(1.2, 0.42, 0.3), { resta: true, k: 0.12 * hd });
@@ -132,11 +142,11 @@ export function mallaZorro(marco: (j: string) => THREE.Matrix4): Malla {
     // la cabeza: cuña fina, mejillas con flecos, orejas grandes
     ca.parte({ j: 'head', c: RO, kj: 0.035, rug: (x, y, z) => -0.0028 * Math.abs(seno(z * 120 + x * 60 + noise(x * 40, y * 40) * 3)) * smooth(-0.1, 0.0, z) }).ovalo([0, 0.004, 0.0], [0.078, 0.07, 0.083]).cadena([[0, -0.01, -0.05], [0, -0.022, -0.115], [0, -0.03, -0.185]], [0.047, 0.03, 0.0175], { s: [1, 0.92] }).ovalo([0, -0.045, -0.06], [0.036, 0.022, 0.07], { k: 0.02 });
     for (const s of SEN) {
-      ca.cadena([[s * 0.045, -0.022, -0.01], [s * 0.084, -0.04, 0.03], [s * 0.116, -0.066, 0.068]], [0.042, 0.03, 0.006], { s: [1, 0.75], k: 0.03 }).ovalo([s * 0.034, 0.03, -0.062], [0.02, 0.012, 0.024], { k: 0.014 });
+      ca.cadena([[s * 0.042, -0.02, -0.008], [s * 0.069, -0.044, 0.03], [s * 0.085, -0.084, 0.066]], [0.042, 0.032, 0.008], { s: [1, 0.75], k: 0.035 }).ovalo([s * 0.034, 0.03, -0.062], [0.02, 0.012, 0.024], { k: 0.014 });
       ca.parte({ j: 'head', c: RO, k: 0.018, kj: 0.01, papel: 0.7 }).cono([s * 0.043, 0.055, 0.016], [s * 0.074, 0.165, 0.026], 0.036, 0.0075, { s: [1, 0.55] }).cono([s * 0.047, 0.055, -0.013], [s * 0.074, 0.148, 0.008], 0.024, 0.006, { s: [1, 0.55], resta: true, k: 0.006 });
       ca.ovalo([s * 0.079, 0.172, 0.026], [0.032, 0.046, 0.04], { pinta: true, c: OS, borde: 0.008, dientes: 0.014 }).ovalo([s * 0.054, 0.092, -0.012], [0.021, 0.05, 0.016], { pinta: true, c: 0xf2cfb0, borde: 0.006 });
-      ca.ovalo([s * 0.062, -0.05, -0.02], [0.05, 0.03, 0.062], { pinta: true, c: CR, borde: 0.006, dientes: 0.018 }).ovalo([s * 0.108, -0.06, 0.055], [0.035, 0.03, 0.04], { pinta: true, c: CR, borde: 0.008, dientes: 0.018 });
-      de.parte({ j: 'head', c: OS, papel: 0, kj: 0.004 }).ovalo([s * 0.0435, 0.02, -0.0705], [0.0165, 0.0155, 0.0105], { rot: [0, s * -0.6, s * 0.28] }).cono([s * 0.036, 0.012, -0.084], [s * 0.028, 0.001, -0.103], 0.006, 0.0018); de.parte({ j: 'head', c: 0xf0ad3c, papel: 0 }).ovalo([s * 0.0465, 0.0205, -0.0772], [0.0112, 0.0112, 0.0062], { rot: [0, s * -0.6, 0] }); de.parte({ j: 'head', c: 0x0d090d, papel: 0 }).ovalo([s * 0.0486, 0.0205, -0.0816], [0.0062, 0.0088, 0.0036], { rot: [0, s * -0.6, 0] }); de.parte({ j: 'head', c: 0xffffff, papel: 0 }).ovalo([s * 0.0486 + 0.0022, 0.0252, -0.0848], [0.0023, 0.0025, 0.0016]);
+      ca.ovalo([s * 0.062, -0.05, -0.02], [0.05, 0.03, 0.062], { pinta: true, c: CR, borde: 0.006, dientes: 0.018 }).ovalo([s * 0.084, -0.08, 0.05], [0.032, 0.03, 0.04], { pinta: true, c: CR, borde: 0.008, dientes: 0.018 });
+      de.parte({ j: 'head', c: OS, papel: 0, kj: 0.004 }).ovalo([s * 0.0435, 0.02, -0.0705], [0.0165, 0.0155, 0.0105], { rot: [0, s * -0.6, s * 0.28] }).cono([s * 0.036, 0.012, -0.084], [s * 0.028, 0.001, -0.103], 0.006, 0.0018); de.parte({ j: 'head', c: 0xd9922f, papel: 0 }).ovalo([s * 0.0465, 0.0205, -0.0772], [0.0114, 0.0112, 0.0062], { rot: [0, s * -0.6, 0] }); de.parte({ j: 'head', c: 0x0d090d, papel: 0 }).ovalo([s * 0.0484, 0.0205, -0.0812], [0.0085, 0.0099, 0.0040], { rot: [0, s * -0.6, 0] }); de.parte({ j: 'head', c: 0xffffff, papel: 0 }).ovalo([s * 0.0486 + 0.0022, 0.0252, -0.085], [0.0029, 0.0031, 0.0018]);
     }
     ca.ovalo([0, -0.052, -0.125], [0.045, 0.026, 0.095], { pinta: true, c: CR, borde: 0.006, dientes: 0.012 });
     de.parte({ j: 'head', c: 0x140e12, papel: 0, kj: 0.006 }).ovalo([0, -0.0235, -0.2015], [0.0145, 0.0115, 0.0105]); de.parte({ j: 'head', c: 0x3a2427, papel: 0, kj: 0.003 }).cadena([[-0.021, -0.0475, -0.135], [-0.009, -0.0465, -0.176], [0, -0.0425, -0.194], [0.009, -0.0465, -0.176], [0.021, -0.0475, -0.135]], [0.0012, 0.0022, 0.0024, 0.0022, 0.0012]);

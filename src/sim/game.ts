@@ -86,7 +86,7 @@ export class Game {
   load(i: number) {
     this.idx = i; this.scene = SCENES[i]; this.t = 0;
     this.inter = []; this.hot = null; this.fox.on = false; this.fox.pose = 'pie'; this.fox.wet = 0; this.fox.luego = null; this.fox.mira = null; this.arrimo = null; this.bolts = []; this.boltT = 6; this.lift = null; this.eyesT = 0; this.forceEyes = 0; this.sit = 0; this.grav = 1; this.carry = 0;
-    this.level = new Level(this.scene.level(this), 11 + i * 13);
+    this.level = new Level(this.scene.level(this), 11 + (this.scene.place === 'claro' ? 0 : i) * 13); // el claro del final es, piedra por piedra, el del principio
     const s = this.scene.spawn, p = this.p;
     p.x = s.x; p.z = s.z; p.yaw = s.yaw; p.pitch = 0; p.vx = p.vy = p.vz = 0;
     p.y = s.y !== undefined ? this.level.floor(s.x, s.z) + s.y : this.level.floor(s.x, s.z); p.ground = s.y === undefined;
@@ -367,7 +367,7 @@ export class Game {
     let tx: number, ty: number, tz: number, f = 3;
     if (k.state === 'mano') {
       // si no hay adónde ir, o ya llegamos, se corre a un costado: alumbra sin tapar
-      const go = this.beat?.goal, near = !go || Math.hypot(go[0] - p.x, go[1] - p.z) < 4.5, w = p.yaw + (this.scene.place === 'cueva' ? 1.12 : 0.62), g = go && !near ? this.guide(go) : { x: -Math.sin(w), z: -Math.cos(w) };
+      const go = this.beat?.goal, near = !go || Math.hypot(go[0] - p.x, go[1] - p.z) < 4.5, w = p.yaw + (this.scene.place === 'cueva' ? -1.12 : 0.62), g = go && !near ? this.guide(go) : { x: -Math.sin(w), z: -Math.cos(w) };
       const roof = this.level.roofAt(p.x + g.x * 3, p.z + g.z * 3), s = p.shelter;
       const dist = lerp(5.2, 2.7, s), sway = noise(t * 0.5, 3) * (0.5 + this.env.viento);
       tx = p.x + g.x * dist + g.z * sway * 1.3; tz = p.z + g.z * dist - g.x * sway * 1.3;

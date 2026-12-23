@@ -101,13 +101,15 @@ function formar(b: Builder, R: Route, L: (z: number, s: number) => number, z0: n
   if (o.pasos !== false) for (let s = 1; s < R.len - 1; s += 0.66) { const a = R.at(s - 0.6), c = R.at(s + 0.6), q = R.at(s); if (q.z > z0 || q.z < z1) continue; if ((c.y - a.y) / 1.2 < 0.2 && (c.y - a.y) / 1.2 > -0.2) continue; const j = (r() - 0.5) * 0.3; b.add('peldano', q.x + Math.cos(q.yaw) * j, q.z - Math.sin(q.yaw) * j, { r: q.yaw + (r() - 0.5) * 0.2, s: Math.min(1.15, q.w * 0.62) * (0.85 + r() * 0.3), v: Math.floor(r() * 1000) }); }
   for (let s = 9, i = 0; s < R.len; s += 21 + r() * 9, i++) { const q = R.at(s), sd = i % 2 ? 1 : -1, d = q.w * 0.92, x = q.x + Math.cos(q.yaw) * d * sd, z = q.z - Math.sin(q.yaw) * d * sd; if (q.z > z0 || q.z < z1 || q.w > 5 || o.no?.(x, z, 0.3) || b.lv.waterAt(x, z) !== null) continue; b.add('mojon', x, z, { s: 0.8 + r() * 0.5, r: r() * 6, v: i }); }
 }
+/** el suelo de un charco: chato, apenas bajo el agua, hasta pasar la orilla; así ninguna loma le corta el borde */
+const charcal = (y: number, x: number, z: number, P: { x: number; z: number; r: number; y: number }) => lerp(y, P.y - 0.07, smooth(P.r * 1.2 + 2.6, P.r * 1.2 + 1, Math.hypot(x - P.x, z - P.z)));
 const dist = (g: Game, x: number, z: number) => Math.hypot(g.p.x - x, g.p.z - z);
 const flowers = (g: Game, k = 'flor') => { let i = 0; for (const p of g.level.props) if (p.k === k) g.thing('flor' + i, p.x, p.z, { again: true, y: p.y + 0.5, r: 1.7 }), p.id = 'flor' + i++; };
 
 // ───────── 0 y 9 · el claro ─────────
 const claroRoute = () => new Route([[1, 78, 15, 2.2], [6, 64, 11.6, 1.8], [-4, 50, 7.8, 1.7], [3, 36, 4.4, 1.8], [-1, 22, 1.3, 3], [0, 8, 0, 9.5], [0, -4, 0, 9.5], [2, -17, 0.7, 3], [7, -28, 3, 1.7], [-1, -40, 6, 1.7], [-9, -54, 9.6, 1.9], [-3, -70, 13.4, 1.7], [6, -84, 17, 1.8], [1, -98, 20, 2.1], [0, -110, 21.5, 2.4]]);
 const claroL = lados([[80, 0.9, -0.8], [60, 0.9, -0.8], [48, -0.8, 0.9], [34, 0.8, 0.8], [20, 0.25, 0.3], [-9, 0.22, 0.3], [-19, 0.95, 0.95], [-29, 0.95, -0.9], [-46, 0.9, -0.95], [-60, -0.9, 0.9], [-78, 0.9, -0.7], [-94, 1, 0.8], [-114, 1, 1]]);
-export const PIT = { x: 0, z: 0 }, POOL0 = { x: 3.7, z: -3.4, r: 1.9 };
+export const PIT = { x: 0, z: 0 }, POOL0 = { x: 3.7, z: -3.4, r: 1.9 }, TRONCO = { x: -3.1, z: 0.2, r: -0.42 };
 function claro(final: boolean): LevelDef {
   const R = claroRoute();
   return {
@@ -116,7 +118,7 @@ function claro(final: boolean): LevelDef {
       const n = R.near(x, z), g = sierra(n, x, z, claroL(z, n.side), 11, 24) + fbm(x * 0.12, z * 0.12, 3) * 0.6 * smooth(1, 8, n.d) * smooth(1, 6, Math.hypot(x, z));
       return g - 0.34 * smooth(POOL0.r + 0.9, POOL0.r - 0.7, Math.hypot(x - POOL0.x, z - POOL0.z));
     },
-    grass: (x, z) => { const n = R.near(x, z); return smooth(1.6, 3.6, Math.hypot(x, z)) * smooth(POOL0.r, POOL0.r + 0.8, Math.hypot(x - POOL0.x, z - POOL0.z)) * (0.06 + 0.94 * smooth(0.7, 2.3, n.d)) * (1 - smooth(6, 24, n.d - n.w) * 0.6); },
+    grass: (x, z) => { const n = R.near(x, z); return smooth(1.6, 3.6, Math.hypot(x, z)) * smooth(1.35, 2.3, Math.hypot(x - TRONCO.x, z - TRONCO.z)) * smooth(POOL0.r, POOL0.r + 0.8, Math.hypot(x - POOL0.x, z - POOL0.z)) * (0.06 + 0.94 * smooth(0.7, 2.3, n.d)) * (1 - smooth(6, 24, n.d - n.w) * 0.6); },
     tint: (x, z, _y, sl, n) => {
       const f = fbm(x * 0.09, z * 0.09, 3);
       let c = mix(C.pasto, C.seco, clamp(0.45 + f)); c = mix(c, C.hoja, smooth(4, 14, n.d - n.w) * 0.7);
@@ -127,7 +129,7 @@ function claro(final: boolean): LevelDef {
     props(b) {
       b.add('hoguera', 0, 0, { id: 'hoguera' }); b.solid(0, 0, 0.55);
       b.add('botas', 1.75, 0.75, { id: 'botas', r: -0.5 }); b.add('taza', -1.25, 1.2, { id: 'taza' });
-      b.add('tronco', -3.1, 0.2, { r: 0.25, s: 1 }); b.solid(-3.1, 0.7, 0.55); b.solid(-3, -0.4, 0.55);
+      b.add('tronco', TRONCO.x, TRONCO.z, { r: TRONCO.r, s: 1 }); for (const k of [-0.62, 0, 0.62]) b.solid(TRONCO.x + Math.sin(TRONCO.r) * k, TRONCO.z + Math.cos(TRONCO.r) * k, 0.42);
       b.add('tocon', -3.4, -3.8, { id: 'tocon' }); b.solid(-3.4, -3.8, 0.35);
       if (final) { b.add('botitas', 2.5, 0.95, { id: 'botitas', r: -0.3 }); b.add('remendado', -2.6, -0.5, { id: 'remendado' }); }
       const p = R.at(R.near(...en(R, -21.5)).s); b.add('arco', p.x, p.z, { r: p.yaw, s: 1 });
@@ -380,10 +382,10 @@ const s6: SceneDef = {
         const n = R.near(x, z), cave = Math.max(smooth(-52, -58, z) * smooth(-82, -76, z), smooth(-118, -124, z) * smooth(-146, -140, z)), e = Math.max(0, n.d - n.w);
         let g = lerp(sierra(n, x, z, cumL(z, n.side), 13, 42), n.y + 10 * smooth(0, 5, e), cave);
         for (const [p, q] of LOSAS) g -= 20 * smooth(p + 0.8, p - 0.8, z) * smooth(q - 0.8, q + 0.8, z) * (1 - cave);
-        return g - 0.5 * smooth(POOL6.r + 0.8, POOL6.r - 0.8, Math.hypot(x - POOL6.x, z - POOL6.z));
+        return charcal(g, x, z, POOL6);
       },
       roof: (x, z) => a(x, z) ?? b(x, z),
-      grass: (x, z) => { const n = R.near(x, z); return 0.3 * smooth(0.6, 1.4, n.d) * smooth(6, 1, n.d - n.w) * Math.max(smooth(-90, -50, z), smooth(-198, -206, z) * smooth(2.7, 3.6, Math.hypot(x, z + 221))); },
+      grass: (x, z) => { const n = R.near(x, z); return 0.3 * smooth(0.6, 1.4, n.d) * smooth(6, 1, n.d - n.w) * Math.max(smooth(-90, -50, z), smooth(-198, -206, z) * smooth(3.2, 4.2, Math.hypot(x, z + 221))); },
       tint: (x, z, _y, sl, n) => { const f = fbm(x * 0.08, z * 0.08, 3); return mix(mix(C.pizarra, C.pizarra2, clamp(0.5 + f)), C.piedraMojada, 0.85 * smooth(1.6, 0.4, n.d) * smooth(1.2, 0.6, sl)); },
       pools: [{ ...POOL6, id: 'cumbre', mirror: 'sol' }],
       props(b) {
@@ -426,7 +428,7 @@ const s6: SceneDef = {
 };
 
 // ───────── 7 · las nubes ─────────
-export const HOLE = { x: 0, z: -206, r: 3.4 };
+export const HOLE = { x: 0, z: -206, r: 3.4, y: 17.5 }, CIELO = { x: -6, z: -158, r: 3, y: 18.35 };
 const s7: SceneDef = {
   id: 'nubes', place: 'nube', veil: 'blanco', spawn: { x: 0, z: 4, yaw: 0, y: 2 },
   start: { psy: psy(0.5, 0.55, 0.1, 0.25, 0), env: env({ hora: 5.42, tormenta: 0.06, niebla: 0.42, viento: 0.1 }) },
@@ -440,11 +442,11 @@ const s7: SceneDef = {
         const n = R.near(x, z), e = Math.max(0, n.d - n.w), k = isla(x, z), copo = bollo(x * 0.12 + 3, z * 0.12);
         let g = n.y + lerp(0.85 * copo * smooth(0.1, 2.6, n.d), fbm(x * 0.35, z * 0.35, 3) * 0.35 * smooth(0.6, 3, n.d), k);
         g += -9.8 * smooth(0, 5.5, e) + 2.4 * copo * smooth(2, 7, e) + 8 * bollo(x * 0.043, z * 0.043 + 7) * smooth(9, 26, e) - 4 * smooth(30, 60, e); // el sendero va por el lomo de la nube
-        return g - 0.4 * smooth(4.2, 2.4, Math.hypot(x + 6, z + 158)) - 0.4 * smooth(HOLE.r + 1, HOLE.r - 1, Math.hypot(x - HOLE.x, z - HOLE.z));
+        return charcal(charcal(g, x, z, CIELO), x, z, HOLE);
       },
       tint: (x, z, y, sl) => { const c = mix(C.nube3, mix(C.nube, C.nube2, 0.6 * clamp(0.3 + fbm(x * 0.06, z * 0.06, 3) * 1.3)), smooth(-13, -2.5, y - R.near(x, z).y)), f = fbm(x * 0.12, z * 0.12, 3), hondo = 1 - smooth(0.42, 0.64, bollo(x * 0.12 + 3, z * 0.12)); return mix(mix(c, C.nube3, 0.62 * hondo), mix(mix(C.pasto, C.seco, clamp(0.5 + f)), C.roca, smooth(0.5, 0.9, sl)), smooth(0.35, 0.6, isla(x, z))); },
-      grass: (x, z) => 0.85 * smooth(0.55, 0.8, isla(x, z)) * smooth(0.5, 1.6, R.near(x, z).d) * smooth(3, 3.9, Math.hypot(x + 6, z + 158)) * smooth(1.5, 2.6, Math.hypot(x - 4.2, z + 177)),
-      pools: [{ x: -6, z: -158, r: 3, y: 18.35, id: 'cielo', mirror: 'niño' }, { ...HOLE, y: 17.5, id: 'hueco', mirror: 'tormenta' }],
+      grass: (x, z) => 0.85 * smooth(0.55, 0.8, isla(x, z)) * smooth(0.5, 1.6, R.near(x, z).d) * smooth(3.5, 4.6, Math.hypot(x + 6, z + 158)) * smooth(4.2, 5.4, Math.hypot(x - HOLE.x, z - HOLE.z)) * smooth(1.5, 2.6, Math.hypot(x - 4.2, z + 177)),
+      pools: [{ ...CIELO, id: 'cielo', mirror: 'niño' }, { ...HOLE, id: 'hueco', mirror: 'tormenta' }],
       props(b) {
         const no = (x: number, z: number, r = 0) => z > -118 || z < -196 || Math.hypot(x + 6, z + 158) < 4.5 + r || Math.hypot(x - 4.2, z + 177) < 3 + r;
         formar(b, R, L, -118, -198, { dens: 1.1, no, pasos: true });

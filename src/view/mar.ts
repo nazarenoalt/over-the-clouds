@@ -3,7 +3,7 @@ import { ease, rng, smooth } from '../core/math';
 import type { Game } from '../sim/game';
 import { HOLE } from '../sim/scenes';
 import { M } from './flora';
-import { nubecita } from './geo';
+import { cumulo } from './geo';
 import { NOISE, U, VERT_HEAD } from './materials';
 
 /**
@@ -29,10 +29,10 @@ export class Mar {
     // copos chicos que abultan el borde del sendero: se camina entre ellos
     for (let s = 1; s < R.len; s += 1.35) for (const k of [-1, 1]) {
       const q = R.at(s), q2 = R.at(s + 1), l = Math.hypot(q2.x - q.x, q2.z - q.z) || 1, S = 0.7 + r() * r() * 1.7, e = S * 0.55 - 0.5 + r() * 1.3; if (q.z < -116) break;
-      const x = q.x + (q2.z - q.z) / l * k * (q.w + e), z = q.z - (q2.x - q.x) / l * k * (q.w + e); borde.push([x, g.level.floor(x, z) - S * 0.16, z, S, 1.5 + r() * 0.5]);
+      const x = q.x + (q2.z - q.z) / l * k * (q.w + e), z = q.z - (q2.x - q.x) / l * k * (q.w + e); borde.push([x, g.level.floor(x, z) - S * 0.22, z, S, 0.95 + r() * 0.35]);
     }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    for (const [L, geo] of [[cerca, nubecita(7, 40, 0xa7a3dc)], [lejos, nubecita(11, 22, 0x9a9bd8)], [borde, nubecita(5, 13, 0xa9a5de, [[0, 0, 0.6, 0, 4], [-0.46, 0.1, 0.4, 0, 2], [0.46, -0.08, 0.44, 0, 3]])]] as const) { const I = new THREE.InstancedMesh(geo, M.nubecita, L.length); L.forEach(([x, y, z, S, h], i) => I.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(0, i * 1.9, 0)), new THREE.Vector3(S, S * h, S)))); I.frustumCulled = false; I.layers.set(1); this.copos.push(I); this.group.add(I); }
+    for (const [L, geo] of [[cerca.filter((_, i) => i % 2), cumulo(7, 7)], [cerca.filter((_, i) => i % 2 === 0), cumulo(4, 7)], [lejos, cumulo(11, 4)], [borde.filter((_, i) => i % 2), cumulo(2, 5)], [borde.filter((_, i) => i % 2 === 0), cumulo(9, 5)]] as const) { const I = new THREE.InstancedMesh(geo, M.cumulo, L.length); L.forEach(([x, y, z, S, h], i) => I.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(0, i * 1.9, 0)), new THREE.Vector3(S, S * h, S)))); I.frustumCulled = false; I.layers.set(1); this.copos.push(I); this.group.add(I); }
 
     // el pozo
     this.group.add(this.pozo); this.pozo.position.set(HOLE.x, 0, HOLE.z); this.pozo.visible = false;
@@ -49,9 +49,9 @@ export class Mar {
     // las sierras, desde arriba: hojas de papel una sobre otra
     const disco = new THREE.CircleGeometry(420, 64); disco.rotateX(-Math.PI / 2);
     const valle = new THREE.Mesh(disco, new THREE.ShaderMaterial({ uniforms: { ...U } as any, vertexShader: VERT, fragmentShader: `${FRAG} varying float vR;
-      void main(){ vec2 p=vQ*.021; float h=fbm3(p+3.)*.8+fbm3(p*2.7+9.)*.28; float hh=h*15.; float aw=fwidth(hh),f=fract(hh),k=floor(hh)/15.;
+      void main(){ vec2 p=vQ*.021; float h=fbm3(p+3.)*.8+fbm3(p*2.7+9.)*.28; float rio=abs(fbm3(p*.8+21.)-.47); h=mix(min(h,.40),h,smoothstep(.012,.085,rio)); /* el río cava su valle: nada lo tapa */ float hh=h*15.; float aw=fwidth(hh),f=fract(hh),k=floor(hh)/15.;
         vec3 c=mix(vec3(.070,.150,.062),vec3(.180,.235,.080),smoothstep(.34,.50,k)); c=mix(c,vec3(.190,.150,.092),smoothstep(.54,.64,k)); c=mix(c,vec3(.40,.30,.24),smoothstep(.68,.80,k)); c*=.72+.42*smoothstep(0.,.9,f); c*=1.+.35*(1.-smoothstep(0.,max(.08,aw*1.5),f));
-        float rio=abs(fbm3(p*.8+21.)-.47); c=mix(c,vec3(.45,.56,.82),smoothstep(.016,.008,rio)*step(k,.62));
+        c=mix(c,vec3(.45,.56,.82),smoothstep(.016,.008,rio));
         c*=vec3(1.12,.96,.92); float ni=smoothstep(.50,.72,fbm3(p*1.3+uTime*.01+40.)); c=mix(c,uHor,.5*ni); c=mix(mix(uHor,uFogC,.4),c,exp(-pow(vR*.0052,1.5))); if(uEyes>.001) c=mix(c,vec3(.01,.012,.03),uEyes); gl_FragColor=vec4(c,1.); }` }));
     valle.position.y = -62; valle.frustumCulled = false; this.pozo.add(valle);
     // las gotas caen conmigo: casi quietas, alrededor

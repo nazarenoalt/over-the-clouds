@@ -6,8 +6,8 @@ import { paper, U } from './materials';
 import type { TerrainView } from './terrain';
 
 export const M = {
-  hoja: paper({ kind: 'hoja', vertexColors: true, side: THREE.DoubleSide }), madera: paper({ kind: 'madera', vertexColors: true, side: THREE.DoubleSide }), roca: paper({ kind: 'roca', vertexColors: true, color: 0xffffff, paso: 1.7 }),
-  cosa: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 2.2 }), flor: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 3, glow: 0.28 }), hongo: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 4, glow: 1.25 }), bota: paper({ kind: 'roca', vertexColors: true, paso: 0.55, glow: 0.55 }), nubeRoca: paper({ kind: 'roca', vertexColors: true, paso: 1.2 }), nubecita: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 0.01, glow: 0.42 }),
+  hoja: paper({ kind: 'hoja', vertexColors: true, side: THREE.DoubleSide }), madera: paper({ kind: 'madera', vertexColors: true, side: THREE.DoubleSide }), roca: paper({ kind: 'roca', vertexColors: true, color: 0xffffff, paso: 1.7 }), /** la piedra pintada: lisa y maciza, sin las hojas de la pared */ laja: paper({ kind: 'roca', vertexColors: true, paso: 0, liso: true }),
+  cosa: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 2.2 }), flor: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 3, glow: 0.28 }), hongo: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 4, glow: 1.25 }), bota: paper({ kind: 'roca', vertexColors: true, paso: 0.55, glow: 0.55 }), nubeRoca: paper({ kind: 'roca', vertexColors: true, paso: 1.2 }), nubecita: paper({ kind: 'cosa', vertexColors: true, side: THREE.DoubleSide, paso: 0.01, glow: 0.42 }), cumulo: paper({ kind: 'cosa', vertexColors: true, paso: 0, glow: 0.40, liso: true }),
 };
 type Def = { parts: { g: G; m: THREE.Material; shadow?: boolean; leaf?: boolean }[]; far: number };
 const cache = new Map<string, Def>();
@@ -42,7 +42,7 @@ export function scatterProps(L: Level, T: TerrainView): { group: THREE.Group; ba
       ps.forEach((p, i) => {
         const sc = p.s ?? 1, suelta = k === 'roca', piedra = suelta || !!PIEDRA[k], fija = piedra && !suelta, w = 0.86 + r() * 0.24, ao = 0.35 + 0.65 * T.ao(p.x, p.z);
         e.set(suelta ? (r() - 0.5) * 0.4 : fija ? 0 : (r() - 0.5) * 0.08, p.r ?? 0, suelta ? (r() - 0.5) * 0.4 : fija ? 0 : (r() - 0.5) * 0.08); q.setFromEuler(e); s.set(sc * (suelta ? 0.8 + r() * 0.5 : 1), sc * (suelta ? 0.7 + r() * 0.6 : 1), sc); t.set(p.x, p.y - (suelta ? sc * 0.12 : fija ? 0 : 0.02), p.z); m.compose(t, q, s); im.setMatrixAt(i, m);
-        if (piedra) { const h = tint(p.x, p.z), P = L.def.piedra ?? GRIS, f = suelta ? 0.5 : k === 'peldano' ? 0.35 : 0.16, cl = k === 'mojon' ? 1.45 : 1; c.setRGB(...([0, 1, 2].map(o => (P[o] * (1 - f) + h[o] * f) * w * ao * cl) as [number, number, number])); } // la piedra toma algo del color del suelo
+        if (piedra) { const h = tint(p.x, p.z), P = L.def.piedra ?? GRIS, f = suelta ? 0.5 : k === 'peldano' ? (L.def.id === 'corazon' ? 0.85 : 0.45) : 0.16, cl = k === 'mojon' ? 1.45 : 1; c.setRGB(...([0, 1, 2].map(o => (P[o] * (1 - f) + h[o] * f) * w * ao * cl) as [number, number, number])); } // la piedra toma algo del color del suelo
         else c.setRGB(w * ao * (0.97 + r() * 0.1), w * ao, w * ao * (0.92 + r() * 0.1));
         im.setColorAt(i, c);
       });

@@ -59,15 +59,18 @@ export function buildTerrain(L: Level): TerrainView {
   }
   // lo lejano
   if (def.far) {
-    const cloud = def.kind === 'nube', R = cloud ? 480 : 620, cs = cloud ? 10 : 15, n = Math.floor(2 * R / cs) + 1, cx = (def.box[0] + def.box[2]) / 2, cz = (def.box[1] + def.box[3]) / 2, p: number[] = [], c: number[] = [], idx: number[] = [];
-    const inside = (x: number, z: number, m: number) => x > def.box[0] + m && x < def.box[2] - m && z > def.box[1] + m && z < def.box[3] - m;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = cx - R + i * cs, z = cz - R + j * cs, q = L.near(x, z), e = Math.max(0, q.d - q.w); let y: number, t: [number, number, number];
+    // la malla gruesa sólo asoma por fuera del terreno fino: sus líneas caen justo en el borde, así ningún triángulo grande cruza el sendero
+    const cloud = def.kind === 'nube', R = cloud ? 480 : 620, cs = cloud ? 10 : 15, B = def.box, M = 3, p: number[] = [], c: number[] = [], idx: number[] = [];
+    const lin = (a: number, b: number) => { const o: number[] = [], m = (a + b) / 2, k = Math.ceil((b - a) / 5), f = a - M - 2, h = b + M + 2; for (let i = Math.ceil((f - m + R) / cs); i >= 0; i--) o.push(f - i * cs); for (let i = 0; i <= k; i++) o.push(a + (b - a) * i / k); for (let v = h; v < m + R; v += cs) o.push(v); return o; };
+    const X = lin(B[0] + M, B[2] - M), Z = lin(B[1] + M, B[3] - M), n = X.length, nj = Z.length;
+    const inside = (x: number, z: number, m: number) => x > B[0] + m && x < B[2] - m && z > B[1] + m && z < B[3] - m;
+    for (let j = 0; j < nj; j++) for (let i = 0; i < n; i++) {
+      const x = X[i], z = Z[j], q = L.near(x, z), e = Math.max(0, q.d - q.w); let y: number, t: [number, number, number];
       if (cloud) {
-        y = q.y - 15 + bollo(x * 0.0125, z * 0.0125) * 13; t = def.tint(x, z, y, 0, q); // un mar de copos hasta donde llega la vista
+        y = q.y - 24 + bollo(x * 0.0125, z * 0.0125) * 9; t = def.tint(x, z, y, 0, q); // un mar de copos hasta donde llega la vista
       } else { y = def.height(x, z) + smooth(50, 330, e) * (ridge(x * 0.0075 + 5, z * 0.0075, 4) * 130 - 22) * (def.drop !== undefined ? 0.75 : 1); t = def.tint(x, z, y, 0.4 + smooth(50, 200, e) * 0.5, q); }
-      if (inside(x, z, -2)) y = Math.min(y, L.ground(x, z)) - 3.5; p.push(x, y, z); c.push(...t);
-      if (i < n - 1 && j < n - 1) { const mx = x + cs / 2, mz = z + cs / 2; if (!inside(mx, mz, cs)) { const d = j * n + i; idx.push(d, d + n, d + n + 1, d, d + n + 1, d + 1); } }
+      if (inside(x, z, 0)) y = L.ground(x, z) - 0.35; p.push(x, y, z); c.push(...t);
+      if (i < n - 1 && j < nj - 1) { const mx = (x + X[i + 1]) / 2, mz = (z + Z[j + 1]) / 2; if (!inside(mx, mz, M)) { const d = j * n + i; idx.push(d, d + n, d + n + 1, d, d + n + 1, d + 1); } }
     }
     const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); f.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); f.setIndex(idx); f.computeVertexNormals();
     const m = new THREE.Mesh(f, paper({ kind: 'terreno', vertexColors: true, paso: cloud ? 0.35 : 0.24, far: true, nube: cloud })); m.frustumCulled = false; group.add(m);
