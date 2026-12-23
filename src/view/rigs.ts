@@ -130,3 +130,8 @@ export const branch = (): G => merge([tint(tube(curve([[-0.42, 0.05, 0], [-0.1, 
 export const hand = (coat: number, reel: boolean, kid: boolean): G => mallaMano(coat, reel ? 'carrete' : 'abierta', kid).geo;
 export const charMat = () => paper({ kind: 'cuerpo', vertexColors: true, paso: 3.4 });
 export const handMat = () => paper({ kind: 'cuerpo', vertexColors: true, paso: 26 });
+
+/** lo que hay que esculpir antes de empezar, en pedazos: así la pantalla de inicio no se congela */
+export const ESCULTURAS: (() => void)[] = (() => { const m = new THREE.MeshBasicMaterial(); return [
+  () => person(NIÑO, m), () => fox(m), () => person(ADULTO, m), ...([['carrete', true], ['abierta', true], ['carrete', false], ['abierta', false]] as const).map(([k, kid]) => () => mallaMano(kid ? AMARILLO : 0xe6a91e, k, kid)),
+  () => bootGeo(AMARILLO, 0xffcf4a, 0xefe4c8, false), () => bootGeo(CUERO, 0x5a3420, 0x2e211e, true)]; })();

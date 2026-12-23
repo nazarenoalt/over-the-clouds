@@ -259,8 +259,8 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
           outgoingLight+=(baseC*1.35+.012)*uLuzC[i]*at*nl; }
         // charcos y brillo de papel mojado
         #ifndef PASTO
-        { float fr=pow(1.-max(dot(N,V),0.),4.); float ch=smoothstep(.93,.99,N.y)*smoothstep(.56,.66,vn(vP.xz*.55+3.)); float s=uWet*vAO*(fr*.5+ch*(.35+.65*fr)); 
-          if(s>.01){ vec3 rn=N; rn.xz+=(vn(vP.xz*5.+uTime*1.5)-.5)*.10*uGota; vec3 rd=reflect(-V,normalize(rn)); rd.y=abs(rd.y); outgoingLight=mix(outgoingLight,skyBase(rd)*.9+uSunC*uSunI*.5*pow(max(dot(rd,uSunD),0.),24.),clamp(s,0.,.75)); } }
+        { float fr=pow(1.-max(dot(N,V),0.),4.); float ch=smoothstep(.93,.99,N.y)*smoothstep(.56,.66,vn(vP.xz*.55+3.)); float s=uWet*vAO*(fr*.34+ch*(.26+.6*fr)); 
+          if(s>.01){ vec3 rn=N; rn.xz+=(vn(vP.xz*5.+uTime*1.5)-.5)*.10*uGota; vec3 rd=reflect(-V,normalize(rn)); rd.y=abs(rd.y); outgoingLight=mix(outgoingLight,skyBase(rd)*mix(vec3(.62),baseC+.35,.5)+uSunC*uSunI*.5*pow(max(dot(rd,uSunD),0.),24.),clamp(s,0.,.75)); } }
         #endif
         outgoingLight+=baseC*uGlow;
         outgoingLight+=vec3(1.,.45,.18)*bri*1.6;

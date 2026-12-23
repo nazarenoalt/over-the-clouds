@@ -313,7 +313,7 @@ export class Game {
     p.eye = lerp(1.15, 1.72, this.adult) * lerp(1, 0.62, this.sit);
     p.speed = Math.hypot(p.vx, p.vz);
     if (p.ground && p.speed > 0.4) {
-      p.bob += p.speed * dt * lerp(1.75, 1.35, this.adult); // fase del paso
+      p.bob += (1.1 + p.speed * 0.68) * dt * lerp(1, 0.85, this.adult); // fase del paso: caminando, casi tres por segundo
       const s = Math.floor(p.bob); if (s !== p.step) { p.step = s; this.emit('paso', { x: p.x, y: p.y, z: p.z, v: p.speed, id: p.inWater ? 'agua' : undefined }); }
     }
   }

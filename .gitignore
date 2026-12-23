@@ -3,3 +3,5 @@ dist
 .fotos
 *.log
 .tmp
+dist-fotos
+dist-sonido

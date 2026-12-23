@@ -435,7 +435,7 @@ const s7: SceneDef = {
   beats: g => { const R = g.level.def.routes[0]; return [
     { id: 'todo-se-deshace', max: 48, goal: en(R, -62), done: g => g.p.z < -48, enter(g) { g.flags.figura = 5; g.emit('silencio'); }, env: { hora: 4.6, tormenta: 0.2 } },
     { id: 'asomar', max: 70, goal: en(R, -128), done: g => g.p.z < -114, env: { niebla: 0.22, hora: 5.2, tormenta: 0.1 }, psy: psy(0.55, 0.5, 0.25, 0.4, 0.12), enter(g) { g.emit('asomar'); } },
-    { id: 'llegar-arriba', max: 40, goal: [0, -164], done: g => g.p.z < -152, env: { niebla: 0.06, hora: 5.5 }, psy: psy(0.3, 0.2, 0, 0.12, 0), exit(g) { g.foxAt(9, -178); g.fox.pose = 'echado'; } },
+    { id: 'llegar-arriba', max: 40, goal: [0, -164], done: g => g.p.z < -152, env: { niebla: 0.06, hora: 5.35 }, psy: psy(0.3, 0.2, 0, 0.12, 0), exit(g) { g.foxAt(9, -178); g.fox.pose = 'echado'; } },
     { id: 'nada-que-hacer', max: 55, pull: false, done: g => g.bt > 30 && g.p.z < -190, psy: psy(0.16, 0.1, 0, 0.05, 0) },
     { id: 'volver', max: 50, goal: [HOLE.x, HOLE.z], done: g => dist(g, HOLE.x, HOLE.z) < 2.2 || g.p.z < -222, enter(g) { g.foxTo(2, -202, 0); } },
     { id: 'caer-con-la-lluvia', max: 3.5, pull: false, enter(g) { g.emit('soltarse'); }, tick(g, dt) { g.carry = ease(g.carry, -3, 1, dt) || -0.001; } },
@@ -448,7 +448,7 @@ const bajB = () => new Route([[1, -106, 5.6, 3.2], [11, -118, 4.8, 2.2], [20, -1
 const bajL = lados([[20, 0.7, -1], [4, 0.7, -1], [-12, 0.95, -1], [-26, 0.95, -0.9], [-36, 0.9, -1], [-50, 0.9, -0.9], [-60, -0.7, 0.9], [-74, 0.3, 0.95], [-92, 0.8, 0.9], [-104, 0.6, 0.6], [-120, 0.6, 0.4], [-216, 0.5, 0.4]]);
 const s8: SceneDef = {
   id: 'bajada', place: 'sierra', veil: 'blanco', spawn: { x: 0.4, z: 4, yaw: 0, y: 13 },
-  start: { psy: psy(0.2, 0.14, 0, 0.1), env: env({ hora: 6.1, tormenta: 0.12, gota: 0.12, niebla: 0.3, viento: 0.2, mojado: 0.9 }) },
+  start: { psy: psy(0.2, 0.14, 0, 0.1), env: env({ hora: 5.42, tormenta: 0.12, gota: 0.12, niebla: 0.3, viento: 0.2, mojado: 0.9 }) },
   level() {
     const A = bajA(), B = bajB(), rain = (x: number, z: number) => smooth(7, 13, x) * smooth(-112, -124, z), LB = lados([[0, 0.5, 0.6], [-120, 0.5, 0.7], [-140, 0.35, 0.5], [-216, 0.35, 0.5]]);
     const base = (x: number, z: number) => { const n = nearAll([A, B], x, z); return sierra(n, x, z, n.route ? LB(z, n.side) : bajL(z, n.side), 13, 30); }, arroyo8 = cauce(base, [[-22, -68, 1.3], [-12, -76, 1.5], [0, -86, 1.8, 7.8], [6, -90, 1.9, 7.0], [24, -98, 2.1], [60, -108, 2.6]], 2);
@@ -471,8 +471,8 @@ const s8: SceneDef = {
   init(g) { g.grav = 0.1; flowers(g); g.kite.state = g.flags.solto ? 'libre' : 'mano'; g.flags.kx = 5; g.kite.lit = 0; const q = en(g.level.def.routes[0], -52); g.foxAt(q[0], q[1]); },
   beats: g => { const [A, B] = g.level.def.routes; return [
     { id: 'caer-despacio', max: 16, pull: false, done: g => g.p.ground, exit(g) { g.grav = 1; } },
-    { id: 'lavado', max: 95, goal: en(A, -108), done: g => g.p.z < -101, tick(g) { if (g.fox.z > g.p.z - 8) { const q = A.at(A.near(g.p.x, g.p.z).s + 15); if (q.z > -104) g.foxTo(q.x, q.z, 1); } }, exit(g) { const q = en(B, -150); g.foxTo(q[0], q[1], 1); } },
-    { id: 'humo-o-lluvia', max: 105, goal: en(A, -204), tick(g) { if (g.fox.x > 20) g.fox.pose = 'salta'; }, done: g => g.p.z < -160,
+    { id: 'lavado', max: 95, goal: en(A, -108), env: { hora: 5.55 }, done: g => g.p.z < -101, tick(g) { if (g.fox.z > g.p.z - 8) { const q = A.at(A.near(g.p.x, g.p.z).s + 15); if (q.z > -104) g.foxTo(q.x, q.z, 1); } }, exit(g) { const q = en(B, -150); g.foxTo(q[0], q[1], 1); } },
+    { id: 'humo-o-lluvia', max: 105, goal: en(A, -204), env: { hora: 5.68 }, tick(g) { if (g.fox.x > 20) g.fox.pose = 'salta'; }, done: g => g.p.z < -160,
       exit(g) { g.flags.lluvia = g.p.x > 6 ? 1 : 0; g.emit(g.flags.lluvia ? 'elige-lluvia' : 'elige-humo'); } },
     { id: 'seguir', max: 24, pull: false, done: g => g.flags.lluvia ? g.bt > 20 : g.p.z < -186 || g.bt > 12, tick(g) { if (g.flags.lluvia && g.fox.pose === 'salta' && dist(g, g.fox.x, g.fox.z) > 9) g.foxTo(g.p.x + 2, g.p.z - 3, 1); } },
   ]; },
@@ -481,13 +481,13 @@ const s8: SceneDef = {
 // ───────── 9 · el claro, otra vez ─────────
 const s9: SceneDef = {
   id: 'vuelta', place: 'claro', veil: 'papel', spawn: { x: -1.4, z: 56, yaw: 0.2 },
-  start: { psy: psy(0.08, 0.05, 0, 0.03), env: env({ hora: 6.35, niebla: 0.3, viento: 0.08, mojado: 0.6 }) },
+  start: { psy: psy(0.08, 0.05, 0, 0.03), env: env({ hora: 5.6, niebla: 0.3, viento: 0.08, mojado: 0.5 }) },
   level: () => claro(true),
   init(g) {
     const f = g.flags; f.fuego = 1; f.botitas = 0; f.figura = 0; g.kite.state = f.solto ? 'libre' : 'roto'; f.kx = -4; g.ending = null; g.adult = 0;
     if (f.lluvia) {
       g.ending = 'lluvia'; g.adult = 1; g.sit = 1; f.botitas = 1; g.p.x = 1.2; g.p.z = 1.35; g.p.y = g.level.floor(1.2, 1.35); g.p.yaw = 0.35; g.p.pitch = -0.2;
-      Object.assign(g.env, { tormenta: 0.42, gota: 0.6, mojado: 1, hora: 6.6 }); Object.assign(g.envT, g.env); g.foxAt(-1.9, -1.7); g.fox.pose = 'duerme'; g.forceEyes = 0;
+      Object.assign(g.env, { tormenta: 0.42, gota: 0.6, mojado: 1, hora: 6.2 }); Object.assign(g.envT, g.env); g.foxAt(-1.9, -1.7); g.fox.pose = 'duerme'; g.forceEyes = 0;
     } else { g.foxAt(-1.9, -1.7); g.fox.pose = 'duerme'; }
     g.thing('botas', 1.75, 0.75, { r: 2.6, on: !f.lluvia, y: 0.4 }); g.thing('charco', POOL0.x, POOL0.z, { r: 2.9, again: true, y: 0.1 }); g.thing('zorro', -1.9, -1.7, { r: 2.3, again: true });
     flowers(g);
@@ -500,12 +500,12 @@ const s9: SceneDef = {
     const near = (q: Game) => Math.hypot(q.p.x, q.p.z);
     return [
       { id: 'llegar', max: 75, goal: [0.9, 3.4], done: q => near(q) < 4.2, exit(q) { if (near(q) > 6) { /* demoró: el claro igual lo espera */ } } },
-      { id: 'elegir', max: 70, want: 'botas', pull: false, done: q => q.touched('botas') || (q.idle > 13 && q.bt > 9 && near(q) < 7) || q.p.z < -40,
+      { id: 'elegir', max: 70, want: 'botas', pull: false, env: { hora: 5.75 }, done: q => q.touched('botas') || (q.idle > 13 && q.bt > 9 && near(q) < 7) || q.p.z < -40,
         exit(q) { if (q.touched('botas')) { q.ending = 'botas'; q.flags.botitas = 1; q.emit('crecer'); } else { q.ending = 'fuego'; q.emit('quedarse'); } } },
       { id: 'cambio', max: 9, pull: false, tick(q, dt) { if (q.ending === 'botas') { q.adult = clamp(q.adult + dt / 7); } else if (near(q) < 7) q.sit = ease(q.sit, 1, 0.8, dt); }, exit(q) { if (q.ending === 'botas') q.adult = 1; else q.flags.figura = 6; } },
       { id: 'verse', max: 17, goal: [POOL0.x - 1.2, POOL0.z + 2.2], pull: g.ending !== 'fuego', done: q => q.ending === 'botas' && q.bt > 9 && q.p.z < -14,
         tick(q, dt) { if (q.ending === 'botas' && dist(q, POOL0.x, POOL0.z) < 3.6 && q.idleLook > 4) { const dx = POOL0.x - q.p.x, dz = POOL0.z - q.p.z; q.p.yaw = ease(q.p.yaw, Math.atan2(-dx, -dz), 0.9, dt); q.p.pitch = ease(q.p.pitch, -0.6, 0.6, dt); } } },
-      { id: 'amanece', max: 34, goal: en(g.level.def.routes[0], -100), env: { hora: 7.1, niebla: 0.2 }, done: q => q.ending === 'botas' && q.p.z < -80 },
+      { id: 'amanece', max: 34, goal: en(g.level.def.routes[0], -100), env: { niebla: 0.2 }, tick(q, dt) { q.envT.hora = Math.min(7.15, q.envT.hora + dt * 0.065); }, done: q => q.ending === 'botas' && q.p.z < -80 },
     ] as Beat[];
   },
 };

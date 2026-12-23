@@ -23,7 +23,7 @@ export interface UIHooks { play(scene: number): void; resume(): void; home(): vo
 export class UI {
   menu = $('menu'); panel = $('panel'); mira = $('mira'); ayuda = $('ayuda'); private hint = ''; private sel = 0; open = false;
   constructor(public a: Ajustes, private h: UIHooks) {
-    titulo(); $('jugar').innerHTML = `<svg viewBox="0 0 76 100"><path d="M38 0 76 36 38 100 0 36z" fill="#e23c28"/><path d="M38 0 76 36H38z" fill="#c72f22"/><path d="M38 36 38 100 0 36z" fill="#b92a22"/><path d="M38 0v100M0 36h76" stroke="#f6e6c4" stroke-width="2.4"/><path d="M29 30 53 44 29 58z" fill="#fff6de"/></svg>`;
+    titulo(); $('jugar').innerHTML = `<svg class="hueco" viewBox="0 0 76 100"><path d="M38 1 75 36 38 99 1 36zM38 1v98M1 36h74" fill="none" stroke="#efe2c6" stroke-width="1.6"/></svg><svg class="llena" viewBox="0 0 76 100"><path d="M38 0 76 36 38 100 0 36z" fill="#e23c28"/><path d="M38 0 76 36H38z" fill="#c72f22"/><path d="M38 36 38 100 0 36z" fill="#b92a22"/><path d="M38 0v100M0 36h76" stroke="#f6e6c4" stroke-width="2.4"/><path class="flecha" d="M29 30 53 44 29 58z" fill="#fff6de"/></svg>`;
     $('mAj').innerHTML = ICON.ajuste; $('mFull').innerHTML = ICON.full; $('mAur').innerHTML = ICON.aur; $('bJump').innerHTML = ICON.salto; $('bHand').innerHTML = ICON.mano; $('bEye').innerHTML = ICON.ojo; $('bPausa').innerHTML = ICON.ajuste;
     $('escenas').innerHTML = SCENES.map((_, i) => `<button aria-label="Escena ${i + 1}" data-i="${i}" aria-current="${i === 0}"><svg viewBox="0 0 20 28"><path class="k" d="M10 1 19 10 10 27 1 10z" fill="#1b1c36"/><path d="M10 1v26M1 10h18" stroke="#efe2c6" stroke-width="1.300"/></svg></button>`).join('');
     $('escenas').addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; this.sel = +b.dataset.i!; document.querySelectorAll('#escenas button').forEach(q => q.setAttribute('aria-current', String(q === b))); h.play(this.sel); });
@@ -36,7 +36,9 @@ export class UI {
   }
   private inGame = false; private openedAt = 0;
   settings(on: boolean, inGame = this.inGame, silent = false) { this.open = on; this.panel.classList.toggle('off', !on); if (on) { this.inGame = inGame; this.openedAt = performance.now(); $('pHome').style.visibility = inGame ? 'visible' : 'hidden'; $('pOk').focus(); } else if (this.inGame && !silent) { this.inGame = false; this.h.resume(); } else this.inGame = false; }
-  showMenu(on: boolean) { this.menu.classList.toggle('off', !on); }
+  /** la cometa se pinta de abajo hacia arriba mientras el mundo se arma */
+  cargando(p: number) { const b = $<HTMLButtonElement>('jugar'); b.style.setProperty('--p', String(p)); const l = p >= 1; document.body.classList.toggle('listo', l); b.setAttribute('aria-busy', String(!l)); }
+  showMenu(on: boolean) { this.menu.classList.toggle('off', !on); document.body.classList.toggle('jugando', !on); }
   touch() { $('tactil').classList.add('on'); }
   hud(hot: boolean, hint: string | null, touch: boolean) {
     this.mira.classList.toggle('on', hot); const k = hint ? hint + touch : ''; if (k === this.hint) return; this.hint = k; if (!hint) { this.ayuda.classList.remove('on'); return; }
