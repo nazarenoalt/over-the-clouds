@@ -299,7 +299,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         // sonidos que se ven: anillos que recorren las superficies
         float an2=0.; vec3 anC=vec3(0.);
         for(int i=0;i<${PULSOS};i++){ float a=uPulsoA[i]; if(a>.003){ float d=distance(vP,uPulso[i].xyz)-uPulso[i].w; float k=exp(-d*d*30.)+.5*exp(-pow(d+.6,2.)*42.)+.25*exp(-pow(d+1.15,2.)*54.); an2+=k*a; } }
-        anC=mix(vec3(.35,.75,1.),vec3(1.,.72,.35),clamp(tinteI,0.,1.));
+        anC=mix(vec3(.35,.75,1.),vec3(1.,.72,.35),mix(clamp(tinteI,0.,1.),.82,smoothstep(.5,.85,N.y))); // en el piso, dorados: si cambiaran con cada hoja, una hoja ancha parecería agua
         outgoingLight+=anC*an2*(uFluye*.30);
         // niebla: el mismo papel, más lejos
         { float dd=vR*uFogD*(1.+uFogAlt*clamp((uCam.y-4.-vP.y)*.022,-.62,1.5)); float f=1.-exp(-pow(dd,1.25)); vec3 vd=-V; vec3 fc=uFogC; fc=mix(fc,uSunC*uSunI*.55+uFogC*.4,.42*pow(max(dot(vd,uSunD),0.),6.)*(1.-uStorm*.7)); 

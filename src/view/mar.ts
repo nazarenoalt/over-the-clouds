@@ -15,8 +15,11 @@ const FRAG = `uniform float uTime,uEyes,uFogD; uniform vec3 uCam,uFogC,uHor,uZen
 const VERT = `varying vec2 vQ; ${VERT_HEAD} void main(){ vQ=position.xz; vec3 wp=(modelMatrix*vec4(position,1.)).xyz; vP=wp; vWN=vec3(0,1,0); vAO=1.; vSeed=0.; vPeri=.5; vR=length(vP-uCam); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }`;
 const HOJAS: [number, number, number][] = [[16.7, 4.3, 0], [13.6, 5.2, 1], [10.2, 4.7, 2], [6.4, 6, 3], [2.2, 5.6, 4], [-2.4, 7.4, 5]]; // altura, radio del agujero, cuál
 
+/** un puñado de copos vecinos, tallado fino para verlo de cerca y más simple para verlo de lejos: a esa distancia no se nota */
+interface Tramo { fino: THREE.InstancedMesh; simple: THREE.InstancedMesh; x: number; z: number; r: number; cerca: number }
+
 export class Mar {
-  group = new THREE.Group(); private pozo = new THREE.Group(); private copos: THREE.InstancedMesh[] = []; private uCae = { value: 0 }; private uA = { value: 0 }; private hecho = false;
+  group = new THREE.Group(); private pozo = new THREE.Group(); private tramos: Tramo[] = []; private uCae = { value: 0 }; private uA = { value: 0 }; private hecho = false;
   /** se arma recién cuando hace falta */
   private armar(g: Game) {
     this.hecho = true; const R = g.level.def.routes[0], r = rng(23), cerca: number[][] = [], lejos: number[][] = [], borde: number[][] = [];
@@ -31,8 +34,16 @@ export class Mar {
       const q = R.at(s), q2 = R.at(s + 1), l = Math.hypot(q2.x - q.x, q2.z - q.z) || 1, S = 0.7 + r() * r() * 1.7, e = S * 0.55 - 0.5 + r() * 1.3; if (q.z < -116) break;
       const x = q.x + (q2.z - q.z) / l * k * (q.w + e), z = q.z - (q2.x - q.x) / l * k * (q.w + e); borde.push([x, g.level.floor(x, z) - S * 0.22, z, S, 0.95 + r() * 0.35]);
     }
+    // de a tramos: los que quedan a mi espalda no se dibujan, y los de lejos van con menos detalle
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    for (const [L, geo] of [[cerca.filter((_, i) => i % 2), cumulo(7, 7)], [cerca.filter((_, i) => i % 2 === 0), cumulo(4, 7)], [lejos, cumulo(11, 4)], [borde.filter((_, i) => i % 2), cumulo(2, 5)], [borde.filter((_, i) => i % 2 === 0), cumulo(9, 5)]] as const) { const I = new THREE.InstancedMesh(geo, M.cumulo, L.length); L.forEach(([x, y, z, S, h], i) => I.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(0, i * 1.9, 0)), new THREE.Vector3(S, S * h, S)))); I.frustumCulled = false; I.layers.set(1); this.copos.push(I); this.group.add(I); }
+    const poner = (L: number[][], celda: number, semilla: number, fino: number, simple: number, umbral: number) => {
+      const gs = [cumulo(semilla, fino), cumulo(semilla, simple)], C = new Map<string, number[]>(); L.forEach(([x, , z], i) => { const k = Math.round(x / celda) + ',' + Math.round(z / celda); (C.get(k) ?? C.set(k, []).get(k)!).push(i); });
+      for (const ids of C.values()) {
+        const [a, b] = gs.map(geo => { const I = new THREE.InstancedMesh(geo, M.cumulo, ids.length); ids.forEach((i, k) => { const [x, y, z, S, h] = L[i]; I.setMatrixAt(k, m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(0, i * 1.9, 0)), new THREE.Vector3(S, S * h, S))); }); I.computeBoundingSphere(); I.boundingSphere!.radius += 6; I.layers.set(1); this.group.add(I); return I; });
+        const s = a.boundingSphere!; this.tramos.push({ fino: a, simple: b, x: s.center.x, z: s.center.z, r: s.radius - 6, cerca: umbral });
+      }
+    };
+    [7, 4].forEach((s, k) => poner(cerca.filter((_, i) => i % 2 !== k), 34, s, 6, 3, 16)); poner(lejos, 90, 11, 4, 2, 60); [2, 9].forEach((s, k) => poner(borde.filter((_, i) => i % 2 !== k), 22, s, 5, 2, 9));
 
     // el pozo
     this.group.add(this.pozo); this.pozo.position.set(HOLE.x, 0, HOLE.z); this.pozo.visible = false;
@@ -66,6 +77,6 @@ export class Mar {
   velo(g: Game) { if (g.scene.id !== 'nubes' || g.beat?.id !== 'caer-con-la-lluvia') return 0; const y = g.p.y + g.p.eye - 17.3; return 0.8 * smooth(0.75, 0.1, y) * smooth(-2.6, -0.2, y); }
   frame(dt: number, g: Game) {
     const on = g.scene.id === 'nubes'; this.group.visible = on; if (!on) return; if (!this.hecho) this.armar(g);
-    const c = this.cayendo(g); this.pozo.visible = c; for (const m of this.copos) m.visible = !c; this.uCae.value += 3.5 * dt; this.uA.value = c ? ease(this.uA.value, 1, 1.2, dt) : 0;
+    const c = this.cayendo(g); this.pozo.visible = c; for (const t of this.tramos) { const f = Math.hypot(t.x - g.p.x, t.z - g.p.z) - t.r < t.cerca; t.fino.visible = !c && f; t.simple.visible = !c && !f; } this.uCae.value += 3.5 * dt; this.uA.value = c ? ease(this.uA.value, 1, 1.2, dt) : 0;
   }
 }
