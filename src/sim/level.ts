@@ -63,6 +63,8 @@ export interface LevelDef {
   rainAt?(x: number, z: number): number;
   tint(x: number, z: number, y: number, slope: number, near: Near): [number, number, number];
   props(b: Builder): void;
+  /** color de las formaciones de piedra */
+  piedra?: [number, number, number];
   streams?: Stream[]; pools?: Pool[];
   /** cuánto se puede caer por debajo del camino antes de que el viento te levante */
   drop?: number;

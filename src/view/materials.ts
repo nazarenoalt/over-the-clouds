@@ -7,7 +7,7 @@ export const U = {
   // cuánto respiran, fluyen, se curvan, se separan en colores, se deshacen
   uResp: { value: 0 }, uFluye: { value: 0 }, uCurva: { value: 0 }, uSepara: { value: 0 }, uDeshace: { value: 0 },
   uEyes: { value: 0 }, uStorm: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0 }, uGota: { value: 0 },
-  uFogC: { value: new THREE.Color() }, uFogD: { value: 0.002 }, uFogBase: { value: 0 },
+  uFogC: { value: new THREE.Color() }, uFogD: { value: 0.002 }, uFogAlt: { value: 0 },
   uSunC: { value: new THREE.Color() }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uSunI: { value: 1 },
   uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uCubre: { value: 0 }, uFrente: { value: 0 }, uStars: { value: 0 }, uNubeC: { value: new THREE.Color() }, uNubeS: { value: new THREE.Color() },
   uFlash: { value: new THREE.Vector4(0, 1, 0, 0) },
@@ -118,7 +118,7 @@ vec3 deforma(vec3 p, vec3 n){
 `;
 
 export const FRAG_HEAD = /* glsl */`
-uniform float uTime,uResp,uFluye,uCurva,uSepara,uDeshace,uEyes,uStorm,uWet,uFogD,uWind,uGota,uCueva; uniform vec3 uFogC,uCam; uniform vec2 uRes;
+uniform float uTime,uResp,uFluye,uCurva,uSepara,uDeshace,uEyes,uStorm,uWet,uFogD,uFogAlt,uWind,uGota,uCueva; uniform vec3 uFogC,uCam; uniform vec2 uRes;
 uniform vec4 uLuz[${LUCES}]; uniform vec3 uLuzC[${LUCES}]; uniform vec4 uPulso[${PULSOS}]; uniform float uPulsoA[${PULSOS}];
 varying vec3 vP; varying vec3 vWN; varying float vPeri; varying float vAO; varying float vR; varying float vSeed;
 #ifdef PASTO
@@ -220,7 +220,7 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         float cho=smoothstep(.55,.9,vn(vec2(dot(vP.xz,vec2(1.,.73))*2.6,vP.y*.22+uTime*.22)));
         diffuseColor.rgb*=1.-moj*(.24+.30*cho*pared); 
         // deshacerse: rombos que se van
-        if(uDeshace>.002){ float hs=h21(rb.xy+17.); float cut=uDeshace*(.42+.72*min(pr,1.2))*smoothstep(3.,14.,vR)*1.06; float q=hs-cut; if(q<0.) discard; bri=smoothstep(.10,.0,q)*smoothstep(.12,.0,rb.z)*step(.001,cut); }
+        if(uDeshace>.002){ float lv=exp2(floor(max(-1.,log2(vR/22.)))); vec4 rd=rombo(pl*.42/lv+lv*3.7); float hs=h21(rd.xy+17.); float cut=uDeshace*(.42+.72*min(pr,1.2))*smoothstep(3.,14.,vR)*1.06; float q=hs-cut; if(q<0.) discard; bri=smoothstep(.12,.0,q)*(smoothstep(.09,.0,rd.z)+.5*smoothstep(.035,.0,rd.w))*step(.001,cut); }
       `)
       .replace('#include <normal_fragment_begin>', o.kind === 'hoja' || o.kind === 'pasto' ? 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;' : '#include <normal_fragment_begin>')
       .replace('#include <opaque_fragment>', /* glsl */`
@@ -245,11 +245,11 @@ export function paper(o: MatOpts): THREE.MeshLambertMaterial {
         outgoingLight+=vec3(1.,.45,.18)*bri*1.6;
         // sonidos que se ven: anillos que recorren las superficies
         float an2=0.; vec3 anC=vec3(0.);
-        for(int i=0;i<${PULSOS};i++){ float a=uPulsoA[i]; if(a>.003){ float d=distance(vP,uPulso[i].xyz)-uPulso[i].w; float k=exp(-d*d*3.)+.45*exp(-pow(d+1.1,2.)*5.)+.2*exp(-pow(d+2.,2.)*7.); an2+=k*a; } }
+        for(int i=0;i<${PULSOS};i++){ float a=uPulsoA[i]; if(a>.003){ float d=distance(vP,uPulso[i].xyz)-uPulso[i].w; float k=exp(-d*d*30.)+.5*exp(-pow(d+.6,2.)*42.)+.25*exp(-pow(d+1.15,2.)*54.); an2+=k*a; } }
         anC=mix(vec3(.35,.75,1.),vec3(1.,.72,.35),clamp(tinteI,0.,1.));
-        outgoingLight+=anC*an2*(uFluye*.22);
+        outgoingLight+=anC*an2*(uFluye*.30);
         // niebla: el mismo papel, más lejos
-        { float dd=vR*uFogD; float f=1.-exp(-pow(dd,1.25)); vec3 vd=-V; vec3 fc=uFogC; fc=mix(fc,uSunC*uSunI*.55+uFogC*.4,.42*pow(max(dot(vd,uSunD),0.),6.)*(1.-uStorm*.7)); 
+        { float dd=vR*uFogD*(1.+uFogAlt*clamp((uCam.y-4.-vP.y)*.022,-.62,1.5)); float f=1.-exp(-pow(dd,1.25)); vec3 vd=-V; vec3 fc=uFogC; fc=mix(fc,uSunC*uSunI*.55+uFogC*.4,.42*pow(max(dot(vd,uSunD),0.),6.)*(1.-uStorm*.7)); 
           #ifdef LEJOS
             f=clamp(f*1.05,0.,1.);
           #endif

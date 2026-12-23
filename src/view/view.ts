@@ -44,7 +44,7 @@ export class View {
 
   loadLevel(g: Game) {
     this.level.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !(m as any).isInstancedMesh && !m.userData.keep) m.geometry.dispose(); if ((m as any).isInstancedMesh) (m as THREE.InstancedMesh).dispose(); }); this.level.clear(); this.terrain?.hmap.dispose(); this.terrain?.tmap.dispose(); this.paintings.forEach(p => p.tex.dispose()); this.paintings = []; this.anims = []; this.em = []; this.pools = [];
-    const L = g.level, T = this.terrain = buildTerrain(L); this.level.add(T.group); this.weather.bind(T); this.grass.bind(T); this.grass.mesh.visible = L.def.kind !== 'adentro' && L.def.kind !== 'nube';
+    const L = g.level, T = this.terrain = buildTerrain(L); this.level.add(T.group); this.weather.bind(T); this.grass.bind(T); this.grass.mesh.visible = L.def.kind !== 'adentro';
     const sp = scatterProps(L, T); this.level.add(sp.group); this.batches = sp.batches;
     for (const s of L.def.streams ?? []) this.level.add(streamMesh(s));
     for (const p of L.def.pools ?? []) { const v = poolMesh(p, p.r > 50); this.pools.push(v); this.level.add(v.mesh); }
@@ -102,7 +102,7 @@ export class View {
     const L = this.li; applySky(e, g.level.def.kind, L); const s = this.sun; s.color.copy(U.uSunC.value); s.intensity = U.uSunI.value * 1.15; this.hemi.color.copy(L.top); this.hemi.groundColor.copy(L.bot); this.hemi.intensity = L.amb * 1.9;
     // adentro de una cueva la niebla es oscura; afuera, del color del cielo
     const d = this.deep; if (d > 0.001 && !this.envM) { U.uFogC.value.lerp(new THREE.Color(0x150e18), d * 0.94); U.uFogD.value = lerp(U.uFogD.value, 0.014, d); }
-    U.uWind.value = e.viento * (1 - g.p.shelter * 0.6); U.uWet.value = e.mojado; U.uGota.value = e.gota; U.uCueva.value = d;
+    U.uFogAlt.value = g.level.def.drop === undefined ? 0 : g.level.def.kind === 'nube' ? 0 : 0.8 * (1 - d); U.uWind.value = e.viento * (1 - g.p.shelter * 0.6); U.uWet.value = e.mojado; U.uGota.value = e.gota; U.uCueva.value = d;
   }
 
   frame(dt: number, g: Game, a: Ajustes) {

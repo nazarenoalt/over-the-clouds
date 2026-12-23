@@ -26,7 +26,7 @@ export function buildTerrain(L: Level): TerrainView {
     const c = def.tint(x, z, g[k], Math.hypot(dx, dz), L.near(x, z));
     cols[k * 3] = c[0]; cols[k * 3 + 1] = c[1]; cols[k * 3 + 2] = c[2];
     for (let q = 0; q < 3; q++) tintA[k * 4 + q] = clamp(c[q]) ** (1 / 2.2) * 255; tintA[k * 4 + 3] = 255 * ao[k];
-    hA[k * 4] = g[k]; hA[k * 4 + 1] = L.r && mask[k] ? 0 : def.grass?.(x, z) ?? 0; hA[k * 4 + 2] = -999; hA[k * 4 + 3] = def.rainAt?.(x, z) ?? 1;
+    hA[k * 4] = g[k]; hA[k * 4 + 1] = L.r && mask[k] ? 0 : (def.grass?.(x, z) ?? 0) * smooth(1.35, 0.7, Math.hypot(dx, dz)); hA[k * 4 + 2] = -999; hA[k * 4 + 3] = def.rainAt?.(x, z) ?? 1;
   }
   const mat = paper({ kind: 'terreno', vertexColors: true, ao: true, paso: def.kind === 'nube' ? 0.75 : 1.05 });
   mat.userData.uNube = def.kind === 'nube';

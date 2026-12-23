@@ -72,6 +72,68 @@ export function rock(seed: number, flat = 0.7, d = 3): G {
   return smoothN(g);
 }
 
+// ───────── formaciones de piedra: hojas de granito apiladas ─────────
+/** une geometrías con índice: menos vértices para dibujar */
+export const mergeI = (gs: G[]): G => mergeGeometries(gs, false)!;
+interface Bloque { x: number; y: number; z: number; rx: number; ry: number; rz: number; rot?: number; tilt?: [number, number]; seed: number; seg?: number; filo?: number; techo?: number; cuad?: number }
+/** un bloque de granito: caja de cantos gastados. `y` es la base, `ry` el alto. Colores neutros: 1 en la cara, oscuro en la junta, musgo arriba. */
+function bloque(o: Bloque): G {
+  const S = o.seg ?? 11, f = o.filo ?? 0.16, q = o.cuad ?? 3.4, prof: [number, number, number][] = [[0.84, 0, 0.42], [0.965, f * 0.55, 0.72], [1, f * 1.6, 0.95], [0.985, 1 - f * 1.5, 1.02], [0.93, 1 - f * 0.5, 1.12], [0.76, 1, 1.05]];
+  const pos: number[] = [], cl: number[] = [], idx: number[] = [], m = o.techo ?? 0.5, mus = [lerp(1.05, 0.86, m), lerp(1.05, 1.04, m), lerp(1.05, 0.66, m)];
+  prof.forEach(([r, v, c], j) => { for (let i = 0; i < S; i++) {
+    const a = i / S * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), sq = (Math.abs(ca) ** q + Math.abs(sa) ** q) ** (-1 / q), w = 1 + fbm(ca * 1.1 + o.seed * 3.7, sa * 1.1 + v * 0.5 + o.seed, 2) * 0.26 + noise(ca * 2.6 + o.seed, sa * 2.6 + v * 2.2) * 0.05;
+    pos.push(ca * sq * r * w * o.rx, v * o.ry + (j > 3 ? noise(ca * 1.5 + o.seed * 2, sa * 1.5) * 0.05 * o.ry : 0), sa * sq * r * w * o.rz); const k = j === 5 ? 1 : j === 4 ? 0.45 : 0; for (let e = 0; e < 3; e++) cl.push(lerp(c, mus[e], k)); } });
+  for (let j = 0; j < 5; j++) for (let i = 0; i < S; i++) { const a = j * S + i, b = j * S + (i + 1) % S; idx.push(a, a + S, b, b, a + S, b + S); }
+  const t = pos.length / 3; pos.push(0, o.ry * 1.02, 0); cl.push(...mus); for (let i = 0; i < S; i++) idx.push(5 * S + i, t, 5 * S + (i + 1) % S);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return xf(g, { r: [o.tilt?.[0] ?? 0, o.rot ?? 0, o.tilt?.[1] ?? 0], p: [o.x, o.y, o.z] });
+}
+/** columnas de granito partidas a lo alto y a lo ancho: alto 1, radio 0.3 */
+export function torre(seed: number): G {
+  const r = rng(seed * 131 + 17), gs: G[] = [], n = 2 + (seed % 3), jun = [0]; while (jun[jun.length - 1] < 0.93) jun.push(Math.min(1, jun[jun.length - 1] + 0.13 + r() * 0.17)); jun[jun.length - 1] = 1;
+  const giro = r() * 6.28, alto = Math.floor(r() * n);
+  for (let c = 0; c < n; c++) {
+    const a = giro + c / n * 6.283 + r() * 0.5, d = 0.125 + r() * 0.03, H = c === alto ? 1 : 0.34 + r() * 0.5, w = 0.17 + r() * 0.045, rot = giro + (r() - 0.5) * 0.35, cx = Math.cos(a) * d, cz = Math.sin(a) * d; let ox = 0, oz = 0;
+    for (let j = 0; j < jun.length - 1; j++) { const y0 = jun[j] + (c * 0.031) % 0.05, y1 = Math.min(jun[j + 1] + (c * 0.031) % 0.05, H + 0.03); if (y0 >= H - 0.03) break; const fin = jun[j + 1] >= H - 0.03, k = 1 - y0 * 0.24 + (r() - 0.5) * 0.09; ox += (r() - 0.5) * 0.022; oz += (r() - 0.5) * 0.022;
+      gs.push(bloque({ x: cx + ox, y: y0 - 0.008, z: cz + oz, rx: w * k, rz: w * k * (0.82 + r() * 0.3), ry: y1 - y0 + 0.008, rot: rot + (r() - 0.5) * 0.12, seed: seed * 7 + c * 11 + j, seg: 9, techo: fin ? 0.85 : 0.35, tilt: fin ? [(r() - 0.5) * 0.09, (r() - 0.5) * 0.09] : undefined })); }
+  }
+  return mergeI(gs);
+}
+/** pila baja de lajas corridas, como papeles mal apilados: alto 1, radio 0.75 */
+export function lajas(seed: number): G {
+  const r = rng(seed * 71 + 5), gs: G[] = [], n = 3 + (seed % 3); let y = 0, w = 0.72, ox = 0, oz = 0; const rot = r() * 6.28;
+  for (let i = 0; i < n; i++) { const h = (1 - y) / (n - i) * (0.8 + r() * 0.4); gs.push(bloque({ x: ox, y: y - 0.02, z: oz, rx: w, rz: w * (0.62 + r() * 0.3), ry: h + 0.02, rot: rot + (r() - 0.5) * 0.7, seed: seed * 13 + i, seg: 11, filo: 0.2, techo: i === n - 1 ? 0.9 : 0.4, tilt: [(r() - 0.5) * 0.1, (r() - 0.5) * 0.1], cuad: 2.8 })); y += h * 0.97; w *= 0.8 + r() * 0.16; ox += (r() - 0.5) * 0.24; oz += (r() - 0.5) * 0.24; }
+  return mergeI(gs);
+}
+/** aguja que sube desde el fondo del barranco: alto 1, radio 0.13 */
+export function aguja(seed: number): G {
+  const r = rng(seed * 53 + 29), gs: G[] = [], rot = r() * 6.28; let y = 0, ox = 0, oz = 0;
+  while (y < 0.97) { const h = Math.min(1 - y, 0.09 + r() * 0.09), k = 0.118 * (1 - y * 0.58) * (0.92 + r() * 0.16), fin = y + h > 0.97; gs.push(bloque({ x: ox, y: y - 0.004, z: oz, rx: k, rz: k * (0.75 + r() * 0.3), ry: h + 0.004, rot: rot + (r() - 0.5) * 0.3, seed: seed * 17 + gs.length, seg: 9, techo: fin ? 0.9 : 0.4 })); y += h; ox += (r() - 0.5) * 0.012; oz += (r() - 0.5) * 0.012; }
+  const a = r() * 6.28; y = 0; const H = 0.45 + r() * 0.3; while (y < H) { const h = 0.1 + r() * 0.1, k = 0.07 * (1 - y * 0.4); gs.push(bloque({ x: Math.cos(a) * 0.12, y, z: Math.sin(a) * 0.12, rx: k, rz: k, ry: h, rot, seed: seed * 19 + gs.length, seg: 8, techo: 0.7 })); y += h; }
+  return mergeI(gs);
+}
+/** piedra que hace equilibrio sobre un cuello fino: alto 1, radio 0.26 */
+export function hongoPiedra(seed: number): G {
+  const r = rng(seed * 37 + 11), gs: G[] = [], rot = r() * 6.28; let y = 0; const w = [0.26, 0.2, 0.125];
+  for (let i = 0; i < 3; i++) { const h = [0.2, 0.18, 0.13][i] * (0.9 + r() * 0.2); gs.push(bloque({ x: (r() - 0.5) * 0.03, y: y - 0.005, z: (r() - 0.5) * 0.03, rx: w[i], rz: w[i] * 0.86, ry: h, rot: rot + r() * 0.4, seed: seed * 23 + i, seg: 10, techo: 0.4 })); y += h - 0.008; }
+  gs.push(bloque({ x: 0.03, y: y - 0.01, z: 0, rx: 0.37, rz: 0.29, ry: 1 - y, rot: rot + 0.6, seed: seed * 23 + 9, seg: 13, filo: 0.3, techo: 0.9, tilt: [0.05, 0.09], cuad: 2.4 })); return mergeI(gs);
+}
+/** mojón: piedritas que alguien fue dejando para no perderse */
+export function mojon(seed: number): G {
+  const r = rng(seed * 97 + 3), gs: G[] = []; let y = -0.05, w = 0.27; const n = 5 + (seed % 2);
+  for (let i = 0; i < n; i++) { const h = 0.13 * (1 - i * 0.07) * (0.85 + r() * 0.3); gs.push(bloque({ x: (r() - 0.5) * 0.05, y, z: (r() - 0.5) * 0.05, rx: w, rz: w * (0.72 + r() * 0.25), ry: h, rot: r() * 6.28, seed: seed * 29 + i, seg: 9, filo: 0.28, techo: 0.05, tilt: [(r() - 0.5) * 0.12, (r() - 0.5) * 0.12], cuad: 2.3 })); y += h * 0.95; w *= 0.79; }
+  return mergeI(gs);
+}
+/** escalón de piedra, ancho 2 y hondo 0.7 */
+export function peldano(seed: number): G { const r = rng(seed * 41 + 7); return mergeI([bloque({ x: 0, y: -0.24, z: 0, rx: 0.98, rz: 0.36 + r() * 0.06, ry: 0.32, seed: seed * 31 + 1, seg: 12, filo: 0.14, techo: 0.12, cuad: 4.5, tilt: [(r() - 0.5) * 0.04, (r() - 0.5) * 0.05] }), bloque({ x: (r() - 0.5) * 0.9, y: -0.3, z: 0.36, rx: 0.42, rz: 0.24, ry: 0.28, rot: r(), seed: seed * 31 + 2, seg: 9, techo: 0.3 })]); }
+/** portal: dos lajas enormes que se apoyan una en la otra. El hueco es la mitad de arriba de un rombo. */
+export function arco(): G {
+  const gs: G[] = [], L = 8.6, A = 0.475;
+  for (const s of [-1, 1]) gs.push(bloque({ x: s * 4.15, y: -1.2, z: s * 0.35, rx: 0.95, rz: 1.75, ry: L + (s > 0 ? 0.5 : 0), tilt: [0, s * A], seed: 5 + s, seg: 16, filo: 0.07, techo: 0.8, cuad: 4 }));
+  for (const [x, y, z, a, h, sd] of [[-5.6, -0.6, 0.9, 1.5, 3.3, 41], [5.9, -0.6, -0.5, 1.7, 4.1, 42], [-5.2, -0.5, -1.5, 1.1, 1.9, 43], [5.0, -0.5, 1.9, 1.2, 2.2, 44], [-7.1, -0.8, -0.3, 1.5, 5.4, 45], [7.5, -0.8, 0.8, 1.4, 2.8, 46]]) gs.push(bloque({ x, y, z, rx: a, rz: a * 0.85, ry: h, rot: sd, seed: sd, seg: 13, techo: 0.8 }));
+  gs.push(bloque({ x: 0.25, y: 6.15, z: 0.1, rx: 1.25, rz: 1.35, ry: 1.7, rot: 0.5, seed: 47, seg: 13, filo: 0.3, techo: 0.9, cuad: 2.4, tilt: [0.1, 0.14] })); return mergeI(gs);
+}
+
 // ───────── árboles ─────────
 /** molle: tronco oscuro y copas redondas y livianas */
 export function molle(seed: number, k = 1) {

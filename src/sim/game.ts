@@ -63,7 +63,7 @@ export class Game {
   /** velocidad vertical impuesta (caer al charco, volar con la cometa) */
   carry = 0;
   private safe = { x: 0, y: 0, z: 0 }; private lift: null | { t: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number } = null;
-  falls = 0; private best = 1e9; private stuck = 0; pulling = 0; ghost = 0;
+  falls = 0; private borde = 0; private best = 1e9; private stuck = 0; pulling = 0; ghost = 0;
   private jumpBuf = 0; private coyote = 0; private touchBuf = 0;
 
   constructor(seed = 1, start = 0, public onLevel?: (g: Game) => void, flags: Record<string, number> = {}) {
@@ -175,7 +175,7 @@ export class Game {
       }
       // ayuda corta: sólo la tecla, sólo tras un buen rato
       this.hint = this.idx === 0 && this.t > 13 && !this.flags.movio ? 'mover'
-        : b.want && this.bt > 24 ? (b.want === 'ojos' ? 'ojos' : this.hot?.id.startsWith(b.want) ? 'tocar' : null) : null;
+        : this.borde > 9 ? 'saltar' : b.want && this.bt > 24 ? (b.want === 'ojos' ? 'ojos' : this.hot?.id.startsWith(b.want) ? 'tocar' : null) : null;
       if (moving) this.flags.movio = 1;
       if (b.done?.(this) || this.bt > b.max) this.next();
     }
@@ -231,7 +231,7 @@ export class Game {
       wx = lerp(wx, d.x * k, this.pulling); wz = lerp(wz, d.z * k, this.pulling);
       if (this.idleLook > 5) p.yaw += angDiff(p.yaw, Math.atan2(-d.x, -d.z)) * (1 - Math.exp(-0.9 * dt)), p.pitch = ease(p.pitch, 0.04, 0.6, dt);
       this.ghost = this.stuck > 5 && pull > 0.9 ? 1 : 0;
-      if (this.pulling > 0.6 && p.ground && L.def.drop !== undefined && L.floor(p.x + d.x * 1.3, p.z + d.z * 1.3, p.y + 0.5) < p.y - 1.5) { this.carryOver(); return; }
+      if (this.pulling > 0.6 && p.ground && L.def.drop !== undefined && L.floor(p.x + d.x * 1.3, p.z + d.z * 1.3, p.y + 0.5) < p.y - 2.4) { this.carryOver(); return; }
     } else this.ghost = 0;
 
     // ráfagas
@@ -258,13 +258,14 @@ export class Game {
       if (nx < x0 + 1.5 || nx > x1 - 1.5 || nz < z0 + 1.5 || nz > z1 - 1.5) return false;
       const g = L.floor(nx, nz, p.y), d = Math.hypot(nx - p.x, nz - p.z) || 1e-6;
       if (g > p.y + 0.02 && (g - p.y) / d > 1.25 && g - p.y > (p.ground ? 0.02 : 0.45)) return false;
+      if (p.ground && L.def.drop !== undefined) { const f = L.floor(nx + (nx - p.x) / d * 0.6, nz + (nz - p.z) / d * 0.6, p.y + 0.5); if (f < p.y - 1.05) { this.borde = Math.min(this.borde + dt * 2, 20); return false; } }
       if (p.ground && L.ground(nx, nz) >= g - 0.01) { // pendiente real, para no trepar paredes de a pasitos
         const a = L.ground(nx + (nx - p.x) / d * 0.6, nz + (nz - p.z) / d * 0.6); if (a - g > 0.6 * 1.35) return false;
       }
       const r = L.roofAt(nx, nz); if (r !== null && r - g < 1.35) return false;
       p.x = nx; p.z = nz; return true;
     };
-    const dx = p.vx * dt, dz = p.vz * dt;
+    const dx = p.vx * dt, dz = p.vz * dt; this.borde = Math.max(0, this.borde - dt * 0.7);
     if (dx || dz) {
       if (!tryMove(p.x + dx, p.z + dz)) {
         const a = tryMove(p.x + dx, p.z), c = tryMove(p.x, p.z + dz);
@@ -318,8 +319,8 @@ export class Game {
   }
 
   /** dirección unitaria para ir hacia `goal` siguiendo el camino */
-  guide(goal: [number, number]) {
-    const p = this.p, dx = goal[0] - p.x, dz = goal[1] - p.z, d = Math.hypot(dx, dz) || 1;
+  guide(goal: [number, number], p: { x: number; z: number } = this.p) {
+    const dx = goal[0] - p.x, dz = goal[1] - p.z, d = Math.hypot(dx, dz) || 1;
     if (d < 9) return d < 0.8 ? { x: 0, z: 0 } : { x: dx / d, z: dz / d };
     const R = this.level.def.routes, n = this.level.near(p.x, p.z), r = R[n.route];
     const main = R[0], gs = r.near(goal[0], goal[1]).s, dir = gs >= n.s ? 1 : -1;
@@ -334,7 +335,8 @@ export class Game {
     if (k.state === 'roto') return;
     let tx: number, ty: number, tz: number, f = 3;
     if (k.state === 'mano') {
-      const g = this.beat?.goal ? this.guide(this.beat.goal) : { x: -Math.sin(p.yaw), z: -Math.cos(p.yaw) };
+      // si no hay adónde ir, o ya llegamos, se corre a un costado: alumbra sin tapar
+      const go = this.beat?.goal, near = !go || Math.hypot(go[0] - p.x, go[1] - p.z) < 4.5, w = p.yaw + 0.62, g = go && !near ? this.guide(go) : { x: -Math.sin(w), z: -Math.cos(w) };
       const roof = this.level.roofAt(p.x + g.x * 3, p.z + g.z * 3), s = p.shelter;
       const dist = lerp(5.2, 2.7, s), sway = noise(t * 0.5, 3) * (0.5 + this.env.viento);
       tx = p.x + g.x * dist + g.z * sway * 1.3; tz = p.z + g.z * dist - g.x * sway * 1.3;
@@ -356,7 +358,7 @@ export class Game {
 
   private moveFox(dt: number) {
     const f = this.fox; if (!f.on) return; f.t += dt;
-    const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz);
+    let dx = f.tx - f.x, dz = f.tz - f.z; const d = Math.hypot(dx, dz); if (d > 6) { const q = this.guide([f.tx, f.tz], f); dx = q.x * d; dz = q.z * d; }
     const want = d > 0.7 && (f.pose === 'pie' || f.pose === 'salta') ? (f.run ? 5.6 : 2.7) * clamp(d / 1.5, 0.3, 1) : 0;
     f.sp = ease(f.sp, want, 3, dt);
     if (d > 0.3 && f.sp > 0.05) {

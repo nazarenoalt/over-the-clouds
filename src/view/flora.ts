@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng } from '../core/math';
 import type { Level, Prop } from '../sim/level';
-import { arbolazo, flower, fungi, molle, pampa, rock, tabaquillo, type G } from './geo';
+import { aguja, arbolazo, arco, flower, fungi, hongoPiedra, lajas, mojon, molle, pampa, peldano, rock, tabaquillo, torre, type G } from './geo';
 import { paper, U } from './materials';
 import type { TerrainView } from './terrain';
 
@@ -12,15 +12,18 @@ export const M = {
 type Def = { parts: { g: G; m: THREE.Material; shadow?: boolean; leaf?: boolean }[]; far: number };
 const cache = new Map<string, Def>();
 const paint = (g: G, hex: number) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-const VAR: Record<string, number> = { molle: 3, tabaquillo: 4, roca: 3, pampa: 3, flor: 2, hongo: 3, hongoAlto: 3 };
+const VAR: Record<string, number> = { molle: 3, tabaquillo: 4, roca: 3, pampa: 3, flor: 2, hongo: 3, hongoAlto: 3, torre: 6, lajas: 4, aguja: 3, hongoPiedra: 3, mojon: 4, peldano: 4, arco: 1 };
+const PIEDRA: Record<string, ((v: number) => G) | undefined> = { torre, lajas, aguja, hongoPiedra, mojon, peldano, arco };
+const GRIS: [number, number, number] = [0.337, 0.305, 0.275];
 function def(k: string, v: number): Def {
   const key = k + v; let d = cache.get(key); if (d) return d;
   switch (k) {
     case 'molle': { const t = molle(v + 1); d = { parts: [{ g: t.trunk, m: M.madera, shadow: true }, { g: t.crown, m: M.hoja, shadow: true, leaf: true }], far: 400 }; break; }
     case 'tabaquillo': { const t = tabaquillo(v + 1); d = { parts: [{ g: t.trunk, m: M.madera, shadow: true }, { g: t.crown, m: M.hoja, shadow: true, leaf: true }], far: 400 }; break; }
-    case 'roca': d = { parts: [{ g: paint(rock(v * 5 + 1, 0.72), 0x9d968f), m: M.roca, shadow: true }], far: 300 }; break;
+    case 'roca': d = { parts: [{ g: paint(rock(v * 5 + 1, 0.72), 0xffffff), m: M.roca, shadow: true }], far: 300 }; break;
     case 'pampa': d = { parts: [{ g: pampa(v + 1), m: M.hoja, shadow: true }], far: 130 }; break;
     case 'flor': d = { parts: [{ g: flower(v), m: M.flor }], far: 70 }; break;
+    case 'torre': case 'lajas': case 'aguja': case 'hongoPiedra': case 'mojon': case 'peldano': case 'arco': d = { parts: [{ g: PIEDRA[k]!(v + 1), m: M.roca, shadow: true }], far: k === 'peldano' || k === 'mojon' ? 110 : 420 }; break;
     default: { const f = fungi(v, k === 'hongoAlto'); d = { parts: [{ g: f.stem, m: M.cosa }, { g: f.cap, m: M.hongo }], far: 90 }; }
   }
   cache.set(key, d); return d;
@@ -30,14 +33,18 @@ export interface Batch { mesh: THREE.InstancedMesh; c: THREE.Vector3; far: numbe
 export function scatterProps(L: Level, T: TerrainView): { group: THREE.Group; batches: Batch[] } {
   const group = new THREE.Group(), batches: Batch[] = [], buckets = new Map<string, Prop[]>(), S = 58;
   for (const p of L.props) if (VAR[p.k]) { const v = (p.v ?? 0) % VAR[p.k], key = `${p.k}|${v}|${Math.floor(p.z / S)}|${Math.floor(p.x / S)}`; (buckets.get(key) ?? buckets.set(key, []).get(key)!).push(p); }
+  const tm = T.tmap.image.data as Uint8Array, tint = (x: number, z: number) => { const i = Math.round(Math.min(Math.max(x - L.x0, 0), L.nx - 1)), j = Math.round(Math.min(Math.max(z - L.z0, 0), L.nz - 1)), k = (j * L.nx + i) * 4; return [0, 1, 2].map(o => (tm[k + o] / 255) ** 2.2); };
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Color();
   for (const [key, ps] of buckets) {
     const [k, v] = key.split('|'), d = def(k, +v);
     for (const part of d.parts) {
       const im = new THREE.InstancedMesh(part.g, part.m, ps.length); const r = rng(ps.length * 31 + +v);
       ps.forEach((p, i) => {
-        const sc = p.s ?? 1, rk = k === 'roca'; e.set(rk ? (r() - 0.5) * 0.4 : (r() - 0.5) * 0.08, p.r ?? 0, rk ? (r() - 0.5) * 0.4 : (r() - 0.5) * 0.08); q.setFromEuler(e); s.set(sc * (rk ? 0.8 + r() * 0.5 : 1), sc * (rk ? 0.7 + r() * 0.6 : 1), sc); t.set(p.x, p.y - (rk ? sc * 0.12 : 0.02), p.z); m.compose(t, q, s); im.setMatrixAt(i, m);
-        const ao = 0.35 + 0.65 * T.ao(p.x, p.z), w = 0.86 + r() * 0.24; c.setRGB(w * ao * (0.97 + r() * 0.1), w * ao, w * ao * (0.92 + r() * 0.1)); im.setColorAt(i, c);
+        const sc = p.s ?? 1, suelta = k === 'roca', piedra = suelta || !!PIEDRA[k], fija = piedra && !suelta, w = 0.86 + r() * 0.24, ao = 0.35 + 0.65 * T.ao(p.x, p.z);
+        e.set(suelta ? (r() - 0.5) * 0.4 : fija ? 0 : (r() - 0.5) * 0.08, p.r ?? 0, suelta ? (r() - 0.5) * 0.4 : fija ? 0 : (r() - 0.5) * 0.08); q.setFromEuler(e); s.set(sc * (suelta ? 0.8 + r() * 0.5 : 1), sc * (suelta ? 0.7 + r() * 0.6 : 1), sc); t.set(p.x, p.y - (suelta ? sc * 0.12 : fija ? 0 : 0.02), p.z); m.compose(t, q, s); im.setMatrixAt(i, m);
+        if (piedra) { const h = tint(p.x, p.z), P = L.def.piedra ?? GRIS, f = suelta ? 0.5 : k === 'peldano' ? 0.35 : 0.16, cl = k === 'mojon' ? 1.45 : 1; c.setRGB(...([0, 1, 2].map(o => (P[o] * (1 - f) + h[o] * f) * w * ao * cl) as [number, number, number])); } // la piedra toma algo del color del suelo
+        else c.setRGB(w * ao * (0.97 + r() * 0.1), w * ao, w * ao * (0.92 + r() * 0.1));
+        im.setColorAt(i, c);
       });
       im.castShadow = !!part.shadow; im.receiveShadow = true; im.computeBoundingSphere(); im.boundingSphere!.radius += 9; group.add(im); batches.push({ mesh: im, c: im.boundingSphere!.center.clone(), far: d.far + im.boundingSphere!.radius, leaf: !!part.leaf, full: part.g.attributes.position.count });
     }

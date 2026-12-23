@@ -28,7 +28,7 @@ export class Weather {
       `uniform float uTime,uFogD,uSepara,uEyes,uLento,uSunI,uStorm; uniform vec3 uHor,uZen,uSunC,uSunD,uCam; uniform vec4 uLuz[6]; uniform vec3 uLuzC[6]; varying vec2 vUv; varying float vA,vR; varying vec3 vP; ${FOG}
       void main(){ if(vA<.01) discard; float x=abs(vUv.x-.5)*2.,y=abs(vUv.y-.5)*2.; float a=mix((1.-x)*(1.-y*y),step(x+y,1.),uLento); vec3 V=normalize(vP-uCam); vec3 c=(uHor*.8+uZen*.2)*1.05+vec3(.10,.12,.18); c+=uSunC*uSunI*(.10+.9*uLento*pow(max(dot(V,uSunD),0.),3.));
         for(int i=0;i<6;i++){ float d=distance(vP,uLuz[i].xyz); c+=uLuzC[i]*.35/(1.+d*d*.35)*step(d,uLuz[i].w); }
-        c=mix(c,vec3(.25,.55,1.)*.8,uEyes); gl_FragColor=vec4(c,a*vA*mix(.42,.85,uLento)*bru()); }`));
+        c=mix(c,vec3(.25,.55,1.)*.8,uEyes); gl_FragColor=vec4(c,a*vA*mix(.42,.85,uLento)*bru()); }`, { side: THREE.DoubleSide }));
     // salpicaduras: anillos recortados en el piso
     const ring = new THREE.PlaneGeometry(1, 1); ring.rotateX(-Math.PI / 2);
     this.splash = new THREE.Mesh(inst(ring, 700, 9), mat(`attribute vec4 aR; uniform float uT,uCant; varying vec2 vUv; varying float vA,vK; ${VERT_HEAD} ${HM}
